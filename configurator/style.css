@@ -1,0 +1,148 @@
+:root {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --text: #1d2330;
+    --muted: #5d6676;
+    --border: #d9dde4;
+    --accent: #3b5bdb;
+    --accent-text: #ffffff;
+    --danger: #c92a2a;
+    --success: #2b8a3e;
+    --warn: #b7791f;
+    color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #14171c;
+        --panel: #1c2027;
+        --text: #e4e7ec;
+        --muted: #9aa3b2;
+        --border: #313744;
+        --accent: #6c8cff;
+        --accent-text: #0b0e14;
+        --danger: #ff6b6b;
+        --success: #51cf66;
+        --warn: #fcc419;
+        color-scheme: dark;
+    }
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+header, main, footer {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 0 16px;
+}
+
+header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px 16px;
+    padding-top: 20px;
+}
+
+h1 { font-size: 1.5rem; margin: 0; }
+h2 { font-size: 1.1rem; margin: 0 0 12px; }
+h2 small { font-weight: normal; color: var(--muted); font-size: 0.85rem; }
+
+.device { color: var(--muted); }
+body.connected .device { color: var(--success); }
+
+.panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin: 16px 0;
+}
+
+.steps { margin: 0 0 12px; padding-left: 20px; color: var(--muted); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+button, .button {
+    font: inherit;
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--text);
+    cursor: pointer;
+}
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+button.small { padding: 2px 8px; font-size: 0.85rem; }
+button.danger { color: var(--danger); }
+
+.notice { padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border); }
+.notice.error { color: var(--danger); border-color: var(--danger); }
+
+.hint { color: var(--muted); font-size: 0.9rem; margin-top: 0; }
+.dirty { color: var(--warn); font-size: 0.85rem; font-weight: normal; margin-left: 8px; }
+
+/* Editor */
+.fields { display: flex; flex-direction: column; gap: 6px; }
+
+.row {
+    display: grid;
+    grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 12px;
+}
+.row .name { color: var(--text); }
+.row .help { grid-column: 2; color: var(--muted); font-size: 0.8rem; }
+li.row { grid-template-columns: minmax(0, 1fr) auto; }
+
+input[type="text"], input[type="number"], select {
+    font: inherit;
+    width: 100%;
+    max-width: 320px;
+    padding: 4px 6px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg);
+    color: var(--text);
+}
+input[type="checkbox"] { justify-self: start; width: 18px; height: 18px; }
+
+details.message {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+}
+details.message[open] { padding-bottom: 10px; }
+details.message > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+details.message .fields { margin-top: 6px; }
+details.item > summary { font-weight: normal; }
+.count { color: var(--muted); font-weight: normal; }
+
+ol.items { margin: 6px 0; padding-left: 24px; display: flex; flex-direction: column; gap: 6px; }
+
+/* Log */
+.log {
+    font: 0.85rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+    max-height: 200px;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+}
+.log .error { color: var(--danger); }
+.log .success { color: var(--success); }
+.log .warn { color: var(--warn); }
+
+footer { color: var(--muted); font-size: 0.85rem; padding-bottom: 24px; }
+a { color: var(--accent); }
+
+@media (max-width: 560px) {
+    .row { grid-template-columns: minmax(0, 1fr); }
+    .row .help { grid-column: 1; }
+}

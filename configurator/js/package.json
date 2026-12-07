@@ -1,0 +1,4 @@
+{
+    "//": "Marks js/ as ES modules for the Node tests; browsers load them as <script type=module>.",
+    "type": "module"
+}

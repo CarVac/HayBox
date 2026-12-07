@@ -1,0 +1,41 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Editor render test</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../style.css">
+<script src="../vendor/protobuf.min.js"></script>
+</head>
+<body>
+<pre id="result">RUNNING</pre>
+<div id="editor"></div>
+<script type="module">
+// Renders the editor from a fixture config, edits a field through the DOM, and re-encodes.
+// Used by the headless-browser check in configurator/README.md.
+import { ConfigEditor } from "../js/editor.js";
+import { configToObject, decodeConfig, encodeConfig, loadSchema } from "../js/schema.js";
+const out = document.getElementById("result");
+try {
+    const schema = await loadSchema("../proto/");
+    const fixture = await (await fetch("fixtures/frame1-default.json")).json();
+    const config = configToObject(schema, schema.Config.fromObject(fixture));
+    let changes = 0;
+    const editor = new ConfigEditor(document.getElementById("editor"), schema, () => changes++);
+    editor.render(config);
+    const inputs = document.querySelectorAll("#editor input, #editor select").length;
+    const details = document.querySelectorAll("#editor details").length;
+    // Change the first game mode's first activation binding (LT1 = Mod X) through its <select>.
+    const lt1 = String(schema.root.lookupEnum("Button").values.BTN_LT1);
+    const select = [...document.querySelectorAll("#editor select")].find((s) => s.value === lt1);
+    select.value = String(schema.root.lookupEnum("Button").values.BTN_LT2);
+    select.dispatchEvent(new Event("change"));
+    const roundTrip = decodeConfig(schema, encodeConfig(schema, config));
+    out.textContent = `RENDER_OK inputs=${inputs} sections=${details} changes=${changes} ` +
+        `modes=${roundTrip.game_mode_configs.length} first_binding=${roundTrip.game_mode_configs[0].activation_binding[0]}`;
+} catch (e) {
+    out.textContent = `RENDER_FAIL ${e.stack || e}`;
+}
+</script>
+</body>
+</html>
