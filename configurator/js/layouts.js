@@ -32,6 +32,18 @@ export const LAYOUTS = {
         buttons: STANDARD_20,
         backends: ["COMMS_BACKEND_DINPUT", "COMMS_BACKEND_GAMECUBE", "COMMS_BACKEND_CONFIGURATOR"],
         rgb: false,
+        // Firmware updates through the STM32 ROM DFU bootloader (js/firmware.js). Flash layout
+        // from config/frame1_light/env.ini.
+        firmware: {
+            method: "stm32-dfu",
+            flashStart: 0x08000000,
+            bootStart: 0x08000000, bootEnd: 0x08020000,
+            appStart: 0x08020000, appEnd: 0x08078000,
+            pageSize: 2048,
+            updateButton: "Start",
+            factoryUpdateButton: "Up",
+            configuratorButton: "C-Down",
+        },
     },
     generic: {
         name: "Generic HayBox (B0XX layout)",

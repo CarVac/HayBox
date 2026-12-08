@@ -2,6 +2,7 @@ import { HayBoxDevice } from "./haybox-device.js";
 import { LAYOUTS, layoutFor } from "./layouts.js";
 import { configToObject, decodeConfig, encodeConfig, loadSchema } from "./schema.js";
 import { VisualEditor } from "./ui.js";
+import { Updater, loadManifest } from "./updater.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -10,6 +11,10 @@ let device = null;
 let editor;
 let config = null;
 let dirty = false;
+let deviceInfo = null;
+let layoutId = "generic";
+let updater;
+let manifest = null;
 
 function log(message, kind = "info") {
     const line = document.createElement("div");
@@ -24,15 +29,68 @@ function setConnected(connected) {
         $(id).disabled = !connected;
     }
     $("connect").hidden = connected;
-    if (!connected) $("device").textContent = "Not connected";
+    if (!connected) {
+        $("device").textContent = "Not connected";
+        deviceInfo = null;
+    }
+    updateFirmwareInfo();
+}
+
+// Where the page is: the landing page, the editor, or the firmware updater.
+function showView(view) {
+    $("welcome").hidden = view !== "welcome";
+    $("workspace").hidden = view !== "workspace";
+    $("updater").hidden = view !== "updater";
+    window.scrollTo(0, 0);
+}
+
+function showUpdater(migrate = false) {
+    showView("updater");
+    updater.show({ migrate });
+}
+
+function leaveUpdater() {
+    showView(config ? "workspace" : "welcome");
+}
+
+function updateFirmwareInfo() {
+    const box = $("firmware-info");
+    const bundled = manifest?.devices?.[layoutId] ? manifest.version : null;
+    if (!deviceInfo) {
+        box.hidden = true;
+        return;
+    }
+    box.hidden = false;
+    const newer = bundled && bundled !== deviceInfo.firmware_version;
+    box.replaceChildren(
+        `Firmware ${deviceInfo.firmware_version}`,
+        document.createElement("br"),
+        Object.assign(document.createElement("button"), {
+            className: `small${newer ? " primary" : ""}`,
+            textContent: newer ? `Update to ${bundled}` : "Update firmware",
+            onclick: () => showUpdater(false),
+        }),
+    );
+}
+
+async function rebootToBootloaderForUpdate() {
+    if (dirty && !confirm("You have unsaved changes. Restart into update mode anyway?")) return;
+    try {
+        await device.rebootBootloader();
+        log("Restarting into update mode");
+    } catch (e) {
+        log(`Restart failed: ${e.message}`, "error");
+    }
+    await disconnect();
+    updater.rebooted = true;
+    updater.render();
 }
 
 function setConfig(object, source) {
     config = object;
     dirty = false;
     editor.load(config);
-    $("welcome").hidden = true;
-    $("workspace").hidden = false;
+    showView("workspace");
     $("export").disabled = false;
     log(source);
     updateDirty();
@@ -51,10 +109,11 @@ function localStorageGet(key) {
     }
 }
 
-function setLayout(layoutId) {
-    if (!LAYOUTS[layoutId]) layoutId = "generic";
+function setLayout(id) {
+    layoutId = LAYOUTS[id] ? id : "generic";
     $("layout").value = layoutId;
     editor.setLayout(layoutId);
+    updateFirmwareInfo();
     try {
         localStorage.setItem("haybox-configurator:layout", layoutId);
     } catch {
@@ -78,10 +137,11 @@ async function connect() {
         });
         setConnected(true);
         const info = await device.getDeviceInfo();
-        const layoutId = layoutFor(info.device_name);
+        deviceInfo = info;
+        setLayout(layoutFor(info.device_name));
         $("device").textContent =
             `${LAYOUTS[layoutId].name} · ${info.firmware_name} ${info.firmware_version}`;
-        setLayout(layoutId);
+        updateFirmwareInfo();
         log(`Connected to ${$("device").textContent}`);
         await readConfig();
     } catch (e) {
@@ -186,6 +246,23 @@ async function main() {
         $("unsupported").hidden = false;
     }
 
+    manifest = await loadManifest();
+    updater = new Updater({
+        container: $("updater"),
+        manifest,
+        context: () => ({ device, info: deviceInfo, layoutId }),
+        log,
+        onBack: leaveUpdater,
+        onRebootToBootloader: rebootToBootloaderForUpdate,
+    });
+    const frame1 = manifest?.devices?.frame1_light;
+    $("welcome-version").textContent = frame1
+        ? `Bundled: HayBox ${manifest.version}${manifest.commit ? ` (build ${manifest.commit}, ${manifest.built})` : ""}`
+        : "No firmware is bundled with this copy of the page; you can pick a file.";
+    $("welcome-connect").addEventListener("click", connect);
+    $("welcome-update").addEventListener("click", () => showUpdater(false));
+    $("welcome-migrate").addEventListener("click", () => showUpdater(true));
+    $("update").addEventListener("click", () => showUpdater(false));
     $("connect").addEventListener("click", connect);
     $("disconnect").addEventListener("click", disconnect);
     $("read").addEventListener("click", readConfig);

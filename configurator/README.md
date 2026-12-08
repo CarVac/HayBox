@@ -13,6 +13,9 @@ cd configurator
 python -m http.server 8000      # then open http://localhost:8000
 ```
 
+To try the updater locally, build and bundle the firmware first (from the repo root):
+`pio run -e frame1_light -e frame1_light_bootloader && python configurator/tools/bundle_firmware.py`.
+
 ## Using it
 
 1. Plug the controller in while holding its configurator button (C-Down on the default layout,
@@ -22,6 +25,23 @@ python -m http.server 8000      # then open http://localhost:8000
 
 **More → Export JSON / Import JSON** save and load configs as files (enums by name, so they're
 readable and diffable).
+
+### Updating firmware
+
+**Update firmware** (landing page, the sidebar when connected, or More) and **Switch to HayBox**
+(for controllers on their original firmware) flash the controller from the browser, over WebUSB,
+through the STM32 ROM DFU bootloader. Supported for controllers with a `firmware` entry in
+`js/layouts.js` (currently the Frame1 Light; RP2040 controllers update by UF2 drag-and-drop).
+
+* The page offers the firmware bundled with it (`firmware/`, built by the Pages workflow) or a
+  `.hex`/`.bin` the user picks. Files are checked against the controller's flash layout; anything
+  that would write outside the app or boot area, or an old image for `0x08000000`, is refused.
+* It only rewrites the app (erasing its first page first and writing it last), keeps the saved
+  config, installs the boot stub only where none is present, and never touches a factory
+  bootloader. See `config/frame1_light/docs/firmware.md` for why that makes interrupted updates
+  safe.
+* Windows needs the WinUSB driver for the ROM bootloader; the page explains how to get it (Zadig)
+  if the device doesn't show up.
 
 ### Layout of the page
 
@@ -59,6 +79,10 @@ The Melee tab only offers settings that keep the controller within the
 | `js/ui.js` | The visual editor: game mode tabs, controller diagram and button pickers, startup/keyboard/custom views. |
 | `js/layouts.js` | Controller layouts (button positions, which buttons and connections each controller has), what each button does in each built-in game, keyboard key names. |
 | `js/editor.js` | Generic form for any message type from the schema (the *All settings* view, and the analog parts of custom modes). |
+| `js/updater.js` | The update screens (update mode instructions, device selection, progress). |
+| `js/firmware.js` | Update logic: classifies what's in the boot area, writes the app (and boot stub if needed) in a safe order, verifies, restarts. Also `.hex`/`.bin` checks. |
+| `js/dfu.js` | USB DFU 1.1 + ST DfuSe (set address, page erase, read, leave) over WebUSB. |
+| `tools/bundle_firmware.py` | Copies built firmware into `firmware/` with a manifest (version, SHA-256); run by the Pages workflow. |
 | `js/haybox-device.js` | Configurator protocol: COBS-framed packets, each a `Command` byte plus an optional Protobuf payload (get device info, get/set config, reboot, reboot to bootloader). |
 | `js/cobs.js` | COBS framing. |
 | `vendor/protobuf.min.js` | [protobufjs](https://github.com/protobufjs/protobuf.js) 7.4.0 (BSD-3-Clause, see `vendor/protobufjs-LICENSE`). |
@@ -72,6 +96,7 @@ controller needs an entry in `LAYOUTS` in `js/layouts.js`.
 
 ```
 node configurator/test/unit.test.mjs                 # COBS, schema, encode/decode (also run in CI)
+node --test configurator/test/dfu.test.mjs           # flasher vs a simulated STM32 ROM bootloader (CI)
 node configurator/test/device.test.mjs COM3          # against a real controller; needs `npm install serialport`
 ```
 

@@ -123,6 +123,55 @@ button.attention { box-shadow: 0 0 0 3px var(--warn-soft), 0 0 0 4px var(--warn)
 .steps { margin: 0 0 12px; padding-left: 22px; }
 .steps li { margin-bottom: 6px; }
 
+/* Landing page choices */
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 12px 0 16px; }
+.choice {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+}
+.choice p { margin: 0; }
+.choice .steps { margin: 4px 0 6px; font-size: 0.92rem; }
+.choice button { margin-top: auto; }
+
+/* Firmware updater */
+.updater { padding-top: 16px; padding-bottom: 16px; max-width: 820px; }
+.back { margin-bottom: 12px; }
+.steps.big { padding-left: 0; list-style: none; counter-reset: step; margin-top: 16px; }
+.steps.big > .step { counter-increment: step; position: relative; padding: 0 0 18px 44px; }
+.steps.big > .step::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: -2px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+}
+.steps.big h3 { margin-bottom: 6px; }
+.substeps { margin: 0 0 6px; padding-left: 20px; }
+.linkish { color: var(--accent); cursor: pointer; text-decoration: underline; font-size: 0.9rem; }
+.help { margin-top: 10px; font-size: 0.9rem; }
+.help summary { cursor: pointer; color: var(--accent); }
+.help ul { padding-left: 20px; }
+.help code { font-size: 0.82rem; overflow-wrap: anywhere; }
+.progress-box progress { width: 100%; height: 14px; }
+.notice.success { border-color: var(--success); }
+.notice p { margin: 4px 0; }
+.firmware-info { font-size: 0.85rem; color: var(--muted); }
+.firmware-info button { margin-top: 4px; }
+
 /* Workspace: sidebar + content */
 .workspace {
     display: grid;

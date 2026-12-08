@@ -23,6 +23,7 @@
         <details class="menu">
             <summary class="button">More</summary>
             <div class="menu-items">
+                <button id="update">Update firmware</button>
                 <button id="export">Export JSON</button>
                 <label class="button">Import JSON <input id="import" type="file" accept=".json,application/json" hidden></label>
                 <button id="bootloader" title="Restart into the firmware-update bootloader">Restart to bootloader</button>
@@ -37,15 +38,34 @@
 </p>
 
 <section id="welcome" class="welcome page">
-    <h2>Connect your controller</h2>
-    <ol class="steps">
-        <li>Plug the controller in while holding its configurator button (C-Down on the default
-            layout). It shows up as a serial port instead of a gamepad.</li>
-        <li>Click <b>Connect</b> and pick the port. The current settings load automatically.</li>
-        <li>Make your changes, click <b>Save to controller</b>, then <b>Restart controller</b>.</li>
-    </ol>
-    <p class="hint">No controller handy? <b>More → Import JSON</b> opens a saved config file.</p>
+    <h2>What would you like to do?</h2>
+    <div class="choices">
+        <div class="choice">
+            <h3>Change my settings</h3>
+            <p>Remap buttons, pick the mode it starts in, and more.</p>
+            <ol class="steps">
+                <li>Unplug the controller.</li>
+                <li>Hold <b>C-Down</b> and plug it back in. It shows up as a serial port instead of a gamepad.</li>
+                <li>Click <b>Connect</b> and pick it from the list.</li>
+            </ol>
+            <button id="welcome-connect" class="primary">Connect</button>
+        </div>
+        <div class="choice">
+            <h3>Update the firmware</h3>
+            <p>Install the latest HayBox. Your settings are kept.</p>
+            <p id="welcome-version" class="hint"></p>
+            <button id="welcome-update">Update firmware</button>
+        </div>
+        <div class="choice">
+            <h3>Coming from the original Frame1 firmware?</h3>
+            <p>Switch your Frame1 Light to HayBox, step by step. You can go back later.</p>
+            <button id="welcome-migrate">Switch to HayBox</button>
+        </div>
+    </div>
+    <p class="hint">Have a saved config file? <b>More → Import JSON</b> opens it without a controller.</p>
 </section>
+
+<section id="updater" class="updater page" hidden></section>
 
 <div id="workspace" class="workspace page" hidden>
     <nav id="nav" class="sidebar" aria-label="Sections"></nav>
@@ -56,6 +76,7 @@
             <select id="layout"></select>
         </label>
         <span id="dirty" class="dirty" hidden>Unsaved changes</span>
+        <div id="firmware-info" class="firmware-info" hidden></div>
     </div>
 </div>
 

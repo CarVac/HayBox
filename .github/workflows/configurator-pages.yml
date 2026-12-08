@@ -5,7 +5,8 @@ name: Configurator (GitHub Pages)
 on:
   push:
     branches: [master, main, configurator]
-    paths: [configurator/**, .github/workflows/configurator-pages.yml]
+    # Firmware sources too: the page bundles the latest firmware for its updater.
+    paths: [configurator/**, src/**, include/**, HAL/**, config/**, platformio.ini, .github/workflows/configurator-pages.yml]
   workflow_dispatch:
 
 permissions:
@@ -26,6 +27,7 @@ jobs:
         with:
           node-version: 20
       - run: node configurator/test/unit.test.mjs
+      - run: node --test configurator/test/dfu.test.mjs
 
   deploy:
     needs: test
@@ -35,6 +37,18 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # Bundle firmware for the updater (configurator/tools/bundle_firmware.py); controllers whose
+      # firmware isn't in this branch are skipped.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Build firmware for the updater
+        run: |
+          if [ -f config/frame1_light/env.ini ]; then
+            pip install --upgrade platformio
+            pio run -e frame1_light -e frame1_light_bootloader
+          fi
+          python configurator/tools/bundle_firmware.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

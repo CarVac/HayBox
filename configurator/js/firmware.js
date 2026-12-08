@@ -1,0 +1,184 @@
+// Firmware updates over the STM32 ROM DFU bootloader for controllers laid out as
+//   [boot stub or factory bootloader][HayBox app][saved config]
+// (see config/frame1_light/env.ini). Updates rewrite the app only, in an order that leaves the
+// boot stub able to fall back to DFU if anything is interrupted. The boot stub itself is written
+// only when it's missing (an old standalone HayBox image, or blank flash).
+
+import { DfuseError } from "./dfu.js";
+
+const BOOT_MAGIC = "HAYBOX-BOOT";
+const BOOT_INFO_OFFSET = 0x40; // see g_boot_info in config/frame1_light/bootloader/boot.c
+
+// ---- images ------------------------------------------------------------------------------------
+
+// Intel HEX -> [{ address, data }] (contiguous runs merged).
+export function parseHex(text) {
+    const runs = [];
+    let base = 0;
+    let current = null;
+    for (const [n, raw] of text.split(/\r?\n/).entries()) {
+        const line = raw.trim();
+        if (!line) continue;
+        if (line[0] !== ":") throw new Error(`Line ${n + 1} isn't Intel HEX`);
+        const bytes = line.slice(1).match(/../g).map((h) => parseInt(h, 16));
+        const sum = bytes.reduce((a, b) => (a + b) & 0xff, 0);
+        if (sum !== 0) throw new Error(`Checksum error on line ${n + 1}`);
+        const [len, hi, lo, type] = bytes;
+        const data = bytes.slice(4, 4 + len);
+        if (type === 0) {
+            const addr = base + ((hi << 8) | lo);
+            if (current && current.address + current.bytes.length === addr) {
+                current.bytes.push(...data);
+            } else {
+                current = { address: addr, bytes: [...data] };
+                runs.push(current);
+            }
+        } else if (type === 1) {
+            break;
+        } else if (type === 2) {
+            base = ((data[0] << 8) | data[1]) << 4;
+        } else if (type === 4) {
+            base = ((data[0] << 8) | data[1]) << 16;
+        }
+    }
+    return runs.map((r) => ({ address: r.address, data: Uint8Array.from(r.bytes) }));
+}
+
+function readBootInfo(bytes) {
+    if (bytes.length < BOOT_INFO_OFFSET + 20) return null;
+    const magic = String.fromCharCode(...bytes.subarray(BOOT_INFO_OFFSET, BOOT_INFO_OFFSET + BOOT_MAGIC.length));
+    if (magic !== BOOT_MAGIC) return null;
+    const v = new DataView(bytes.buffer, bytes.byteOffset + BOOT_INFO_OFFSET + 12, 8);
+    return { version: v.getUint32(0, true), appBase: v.getUint32(4, true) };
+}
+
+function vectorsLookLike(bytes, start, end) {
+    if (bytes.length < 8) return false;
+    const v = new DataView(bytes.buffer, bytes.byteOffset, 8);
+    const sp = v.getUint32(0, true);
+    const pc = v.getUint32(4, true);
+    const spOk = (sp >= 0x20000400 && sp <= 0x20010000) || (sp >= 0x10000400 && sp <= 0x10004000);
+    return spOk && (pc & 1) === 1 && pc > start && pc < end;
+}
+
+// Turn a user-supplied file into { app, boot } images for `target`, refusing anything that
+// would land outside the app or isn't a recognisable boot stub.
+export function imagesFromFile(name, buffer, target) {
+    const bytes = new Uint8Array(buffer);
+    if (/\.bin$/i.test(name)) {
+        if (!vectorsLookLike(bytes, target.appStart, target.appEnd)) {
+            throw new Error(`${name} doesn't look like a HayBox app for 0x${target.appStart.toString(16)}. ` +
+                "Use the .hex file, or the firmware bundled with this page.");
+        }
+        return { app: bytes };
+    }
+    if (!/\.hex$/i.test(name)) throw new Error("Pick a .hex or .bin firmware file.");
+    const images = {};
+    for (const run of parseHex(new TextDecoder().decode(bytes))) {
+        const end = run.address + run.data.length;
+        if (run.address >= target.appStart && end <= target.appEnd) {
+            images.app = concatAt(images.app, target.appStart, run);
+        } else if (run.address >= target.bootStart && end <= target.bootEnd) {
+            images.boot = concatAt(images.boot, target.bootStart, run);
+        } else {
+            throw new Error(`${name} writes to 0x${run.address.toString(16)}, outside the firmware area.`);
+        }
+    }
+    if (images.boot && !readBootInfo(images.boot)) {
+        throw new Error(`${name} replaces the bootloader area with something other than the HayBox boot stub ` +
+            "(probably an old build for 0x08000000). Use a current build.");
+    }
+    if (!images.app) throw new Error(`${name} has no app (nothing at 0x${target.appStart.toString(16)}).`);
+    if (!vectorsLookLike(images.app, target.appStart, target.appEnd)) throw new Error(`${name}: the app's vector table looks wrong.`);
+    return images;
+}
+
+function concatAt(existing, base, run) {
+    const end = run.address - base + run.data.length;
+    const out = new Uint8Array(Math.max(existing?.length ?? 0, end)).fill(0xff);
+    if (existing) out.set(existing);
+    out.set(run.data, run.address - base);
+    return out;
+}
+
+// ---- what's on the controller ------------------------------------------------------------------
+
+// Reads the boot area and classifies it:
+//   stub       our boot stub (with its version)
+//   blank      erased; nothing would boot
+//   standalone an older HayBox image linked at 0x08000000 (no separate bootloader)
+//   factory    anything else: assumed to be the factory Frame1 bootloader, never touched
+export async function inspectBootArea(dfu, target, onProgress) {
+    const head = await dfu.read(target.bootStart, 2048);
+    const info = readBootInfo(head);
+    if (info) return { kind: "stub", version: info.version };
+    if (head.subarray(0, 8).every((b) => b === 0xff)) return { kind: "blank" };
+    const area = await dfu.read(target.bootStart, target.bootEnd - target.bootStart, onProgress);
+    const needle = new TextEncoder().encode("HayBox");
+    outer: for (let i = 0; i + needle.length <= area.length; i++) {
+        for (let j = 0; j < needle.length; j++) if (area[i + j] !== needle[j]) continue outer;
+        return { kind: "standalone" };
+    }
+    return { kind: "factory" };
+}
+
+export function checkChip(dfu, target) {
+    const mem = dfu.memory;
+    const seg = mem && dfu.segmentAt(target.appStart);
+    if (!seg || mem.start !== target.flashStart || mem.end < target.appEnd || seg.pageSize !== target.pageSize) {
+        throw new DfuseError(`Unexpected chip: its flash is "${mem?.name}" ${mem ? `0x${mem.start.toString(16)}-0x${mem.end.toString(16)}` : ""}. ` +
+            "This firmware is for an STM32F303xE (512 KB flash).");
+    }
+}
+
+// ---- the update --------------------------------------------------------------------------------
+
+// images: { app: Uint8Array, boot?: Uint8Array }. report(stage, done, total) for progress,
+// log(text) for the transcript. Returns what was done.
+export async function update(dfu, target, images, { report = () => {}, log = () => {} } = {}) {
+    checkChip(dfu, target);
+    const { app } = images;
+    if (app.length > target.appEnd - target.appStart) throw new Error("The app is too big for this controller.");
+
+    report("Checking the controller", 0, 1);
+    const boot = await inspectBootArea(dfu, target, (d, t) => report("Checking the controller", d, t));
+    log(`Boot area: ${{ stub: `HayBox boot stub v${boot.version}`, blank: "empty", standalone: "older HayBox (no bootloader)", factory: "Frame1 bootloader" }[boot.kind]}`);
+    const bootImage = images.boot;
+    const bootInfo = bootImage && readBootInfo(bootImage);
+    const writeBoot = bootImage && (boot.kind === "blank" || boot.kind === "standalone" ||
+        (boot.kind === "stub" && bootInfo.version > boot.version));
+    if ((boot.kind === "blank" || boot.kind === "standalone") && !bootImage) {
+        throw new Error("This controller needs the boot stub installed, but the firmware has none. Use the firmware bundled with this page or a full .hex.");
+    }
+
+    // App: erase its first page first, so the boot stub sees no valid app until the very end and
+    // falls back to DFU if this is interrupted. Write the first page (vector table) last.
+    const page = target.pageSize;
+    report("Erasing", 0, 1);
+    await dfu.erase(target.appStart, app.length, (d, t) => report("Erasing", d, t));
+    if (app.length > page) {
+        await dfu.write(target.appStart + page, app.subarray(page), (d, t) => report("Writing", d, app.length));
+    }
+    await dfu.write(target.appStart, app.subarray(0, page), () => report("Writing", app.length, app.length));
+    report("Verifying", 0, 1);
+    const readBack = await dfu.read(target.appStart, app.length, (d, t) => report("Verifying", d, t));
+    const mismatch = readBack.findIndex((b, i) => b !== app[i]);
+    if (mismatch >= 0) throw new Error(`Verify failed at 0x${(target.appStart + mismatch).toString(16)}. Try again.`);
+    log(`App written and verified (${app.length} bytes at 0x${target.appStart.toString(16)})`);
+
+    // Boot stub, only when needed. The app above is already in place, so until these few pages
+    // are rewritten the old image still boots.
+    if (writeBoot) {
+        report("Installing the bootloader", 0, 1);
+        await dfu.erase(target.bootStart, bootImage.length);
+        await dfu.write(target.bootStart, bootImage);
+        const back = await dfu.read(target.bootStart, bootImage.length);
+        if (back.some((b, i) => b !== bootImage[i])) throw new Error("Bootloader verify failed. Don't unplug; try again.");
+        log(`Boot stub v${bootInfo.version} installed`);
+    }
+
+    report("Restarting", 1, 1);
+    await dfu.leave(target.bootStart);
+    log("Restarting the controller");
+    return { boot, wroteBoot: !!writeBoot };
+}
