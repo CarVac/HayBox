@@ -49,7 +49,7 @@ try {
     // Remap X to Y: click the X pad, then Y in the picker.
     document.querySelector('#main .pad[data-button="BTN_RF2"]').click();
     await tick();
-    document.querySelector('dialog .pad[data-button="BTN_RF6"]').click();
+    document.querySelector('dialog [data-button="BTN_RF6"]').click();
     await tick();
     const remap = config.game_mode_configs[0].button_remapping;
     check(remap.length === 1 && remap[0].physical_button === B.BTN_RF2 && remap[0].activates === B.BTN_RF6, "remap added");

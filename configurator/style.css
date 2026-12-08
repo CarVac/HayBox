@@ -213,7 +213,7 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 2px 0 0; flex: none;
 .diagram-wrap { container-type: inline-size; overflow-x: auto; }
 .diagram {
     position: relative;
-    aspect-ratio: 14.6 / 5.8;
+    aspect-ratio: 14.6 / 6.05;
     margin: 8px 0 4px;
     background: var(--bg);
     border: 1px solid var(--border);
@@ -244,6 +244,11 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 2px 0 0; flex: none;
 .pad.unused .pad-main { color: var(--muted); font-weight: normal; }
 .pad.selected { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
 .pad.selected .pad-sub, .pad.selected .pad-main { color: var(--accent-text); }
+
+.button-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.grid-item { padding: 10px 8px; font-weight: 600; }
+.grid-item.unused { color: var(--muted); font-weight: normal; }
+.grid-item.selected { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 
 .diagram-extras { display: flex; flex-wrap: wrap; gap: 8px; }
 .pad.loose { position: static; width: 72px; margin: 0; }

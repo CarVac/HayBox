@@ -6,13 +6,13 @@ import { ConfigEditor, el } from "./editor.js";
 import { limitsFor } from "./schema.js";
 import {
     BACKEND_NAMES, DIGITAL_OUTPUT_NAMES, KEYCODES, LAYOUTS, MODE_NAMES, MODE_ROLES, SOCD_NAMES,
-    STICK_DIRECTION_NAMES, buttonPosition, positionName,
+    PICKER_ORDER, STICK_DIRECTION_NAMES, buttonPosition, positionName,
 } from "./layouts.js";
 
 // Diagram extent in button-widths, including a margin around the buttons (see style.css .diagram).
 const DIAGRAM_MARGIN = 0.3;
 const DIAGRAM_W = 14 + 2 * DIAGRAM_MARGIN;
-const DIAGRAM_H = 5.2 + 2 * DIAGRAM_MARGIN;
+const DIAGRAM_H = 5.45 + 2 * DIAGRAM_MARGIN;
 
 export class VisualEditor {
     constructor({ main, nav, schema, onChange }) {
@@ -166,7 +166,7 @@ export class VisualEditor {
     }
 
     // Modal with a diagram for picking one button (multi = false) or several (up to max).
-    pickButtons({ title, text, selected = [], multi = false, max = 1, labelFor, extraActions = [] }) {
+    pickButtons({ title, text, selected = [], multi = false, max = 1, labelFor, extraActions = [], grid = false }) {
         return new Promise((resolve) => {
             const chosen = new Set(selected);
             const dialog = el("dialog", { class: "modal" });
@@ -177,6 +177,10 @@ export class VisualEditor {
                 resolve(value);
             };
             const draw = () => {
+                if (grid) {
+                    body.replaceChildren(this.buttonGrid(this.buttons(selected), labelFor, chosen, (b) => done([b])));
+                    return;
+                }
                 const board = this.diagram(this.buttons(selected), (b) => ({
                     ...labelFor(b),
                     cls: `${labelFor(b).cls ?? ""} ${chosen.has(b) ? "selected" : ""}`,
@@ -207,6 +211,24 @@ export class VisualEditor {
             draw();
             dialog.showModal();
         });
+    }
+
+    // Plain grid of buttons (for picking a function, where positions don't mean anything).
+    buttonGrid(buttons, labelFor, chosen, onPick) {
+        const rank = (b) => {
+            const i = PICKER_ORDER.indexOf(b);
+            const unused = (labelFor(b).cls ?? "").includes("unused");
+            return (unused ? 1000 : 0) + (i < 0 ? 500 : i);
+        };
+        return el("div", { class: "button-grid" }, ...[...buttons].sort((a, b) => rank(a) - rank(b)).map((b) => {
+            const info = labelFor(b);
+            return el("button", {
+                type: "button",
+                class: `grid-item ${info.cls ?? ""} ${chosen.has(b) ? "selected" : ""}`,
+                "data-button": b,
+                onclick: () => onPick(b),
+            }, info.main || positionName(b));
+        }));
     }
 
     chips(buttonIds, labelFor) {
@@ -430,6 +452,7 @@ export class VisualEditor {
                 const picked = await this.pickButtons({
                     title: `What should the "${funcLabel(targetOf(b))}" button do?`,
                     text: "Pick a function. Its original button keeps working too.",
+                    grid: true,
                     selected: [targetOf(b)],
                     labelFor: (f) => ({ main: funcLabel(f) ?? "", cls: this.roleLabel(modeName, f) ? "" : "unused" }),
                     extraActions: targetOf(b) !== b ? [["Reset to default", [b]]] : [],

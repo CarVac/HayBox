@@ -1,13 +1,14 @@
 // Controller layouts, per-game button labels and keyboard key names used by the visual editor.
 
 // Button positions on a B0XX-style box, in button-widths from the top-left (the buttons span
-// 14 x 5.2, see DIAGRAM_* in ui.js). Shared by every layout; a layout picks which it has.
+// 14 x 5.45, see DIAGRAM_* in ui.js). Shared by every layout; a layout picks which it has.
 const POSITIONS = {
     BTN_LF4: [0.0, 1.2], BTN_LF3: [1.1, 0.4], BTN_LF2: [2.2, 0.0], BTN_LF1: [3.3, 0.45],
     BTN_LT1: [3.4, 3.5], BTN_LT2: [4.5, 4.2],
     BTN_MB3: [5.6, 0.9], BTN_MB1: [6.7, 0.9], BTN_MB2: [7.8, 0.9],
-    BTN_RT1: [8.0, 4.2], BTN_RT3: [9.0, 3.5], BTN_RT4: [10.0, 2.8], BTN_RT5: [11.0, 3.5],
-    BTN_RT2: [10.0, 4.2],
+    // Right thumb: two rows slanting down to the left, C-Up/C-Left above C-Right/A/C-Down.
+    BTN_RT4: [10.2, 2.6], BTN_RT3: [9.2, 3.15],
+    BTN_RT5: [11.25, 3.33], BTN_RT1: [10.25, 3.88], BTN_RT2: [9.25, 4.43],
     BTN_RF5: [9.7, 0.45], BTN_RF6: [10.8, 0.0], BTN_RF7: [11.9, 0.4], BTN_RF8: [13.0, 1.2],
     BTN_RF1: [9.7, 1.55], BTN_RF2: [10.8, 1.1], BTN_RF3: [11.9, 1.5], BTN_RF4: [13.0, 2.3],
 };
@@ -45,6 +46,15 @@ export function layoutFor(deviceName) {
     if (deviceName && deviceName.startsWith("frame1_light")) return "frame1_light";
     return "generic";
 }
+
+// Order of the remap picker's grid: stick, C-stick, face buttons, shoulders, modifiers, menu.
+export const PICKER_ORDER = [
+    "BTN_LF3", "BTN_LF1", "BTN_RF4", "BTN_LF2",
+    "BTN_RT3", "BTN_RT5", "BTN_RT4", "BTN_RT2",
+    "BTN_RT1", "BTN_RF1", "BTN_RF2", "BTN_RF6", "BTN_RF3",
+    "BTN_LF4", "BTN_RF5", "BTN_RF7", "BTN_RF8",
+    "BTN_LT1", "BTN_LT2", "BTN_MB1", "BTN_MB2", "BTN_MB3",
+];
 
 export function buttonPosition(button) {
     return POSITIONS[button];
