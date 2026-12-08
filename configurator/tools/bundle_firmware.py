@@ -24,6 +24,14 @@ DEVICES = {
 }
 
 
+def strip_dfu_suffix(data):
+    """PlatformIO's dfu upload support appends a 16-byte DFU suffix (USB IDs, "UFD", CRC) to
+    firmware.bin. It's not part of the image; drop it so it isn't written to flash."""
+    if len(data) > 16 and data[-8:-5] == b"UFD" and data[-5] >= 16 and data[-5] < len(data):
+        return data[:-data[-5]]
+    return data
+
+
 def firmware_version():
     ini = configparser.ConfigParser(interpolation=None, strict=False)
     ini.read(os.path.join(ROOT, "platformio.ini"))
@@ -53,7 +61,7 @@ def main():
             src = os.path.join(ROOT, ".pio", "build", device[part], "firmware.bin")
             if not os.path.exists(src):
                 break
-            data = open(src, "rb").read()
+            data = strip_dfu_suffix(open(src, "rb").read())
             name = f"{device_id}-{part}.bin"
             open(os.path.join(OUT, name), "wb").write(data)
             entry[part] = {"file": name, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}

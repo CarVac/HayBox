@@ -4,7 +4,7 @@
 
 import { DfuseDevice, STM32_DFU_FILTER } from "./dfu.js";
 import { el } from "./editor.js";
-import { imagesFromFile, update } from "./firmware.js";
+import { imagesFromFile, stripDfuSuffix, update } from "./firmware.js";
 import { LAYOUTS } from "./layouts.js";
 
 export async function loadManifest() {
@@ -187,7 +187,7 @@ export class Updater {
             const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
             const hex = [...digest].map((x) => x.toString(16).padStart(2, "0")).join("");
             if (hex !== b[part].sha256) throw new Error("The downloaded firmware is corrupt. Reload the page and try again.");
-            return bytes;
+            return stripDfuSuffix(bytes); // older bundles still carry it
         };
         return { app: await get("app"), boot: b.boot ? await get("boot") : undefined };
     }

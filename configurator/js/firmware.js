@@ -61,11 +61,22 @@ function vectorsLookLike(bytes, start, end) {
     return spOk && (pc & 1) === 1 && pc > start && pc < end;
 }
 
+// PlatformIO's dfu upload support appends a DFU suffix (USB IDs, "UFD", CRC; usually 16 bytes)
+// to firmware.bin. It isn't part of the image, so don't write it to flash.
+export function stripDfuSuffix(bytes) {
+    const n = bytes.length;
+    if (n > 16 && bytes[n - 8] === 0x55 && bytes[n - 7] === 0x46 && bytes[n - 6] === 0x44 &&
+        bytes[n - 5] >= 16 && bytes[n - 5] < n) {
+        return bytes.subarray(0, n - bytes[n - 5]);
+    }
+    return bytes;
+}
+
 // Turn a user-supplied file into { app, boot } images for `target`, refusing anything that
 // would land outside the app or isn't a recognisable boot stub.
 export function imagesFromFile(name, buffer, target) {
-    const bytes = new Uint8Array(buffer);
     if (/\.bin$/i.test(name)) {
+        const bytes = stripDfuSuffix(new Uint8Array(buffer));
         if (!vectorsLookLike(bytes, target.appStart, target.appEnd)) {
             throw new Error(`${name} doesn't look like a HayBox app for 0x${target.appStart.toString(16)}. ` +
                 "Use the .hex file, or the firmware bundled with this page.");
@@ -73,6 +84,7 @@ export function imagesFromFile(name, buffer, target) {
         return { app: bytes };
     }
     if (!/\.hex$/i.test(name)) throw new Error("Pick a .hex or .bin firmware file.");
+    const bytes = new Uint8Array(buffer);
     const images = {};
     for (const run of parseHex(new TextDecoder().decode(bytes))) {
         const end = run.address + run.data.length;

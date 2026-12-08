@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DfuseDevice, parseMemoryMap } from "../js/dfu.js";
-import { imagesFromFile, parseHex, update } from "../js/firmware.js";
+import { imagesFromFile, parseHex, stripDfuSuffix, update } from "../js/firmware.js";
 import { LAYOUTS } from "../js/layouts.js";
 
 const target = LAYOUTS.frame1_light.firmware;
@@ -246,6 +246,17 @@ test("interface names read from string descriptors when the browser leaves them 
     assert.equal(dfu.alternateSetting, 0);
     await update(dfu, target, { app, boot: fakeBoot() });
     assert.deepEqual(mock.flash.subarray(0x20000, 0x20000 + app.length), app);
+});
+
+test("DFU suffix from PlatformIO's firmware.bin is stripped", () => {
+    const app = fakeApp(4096);
+    const suffix = Uint8Array.from([0xff, 0xff, 0x11, 0xdf, 0x83, 0x04, 0x00, 0x01, 0x55, 0x46, 0x44, 16, 1, 2, 3, 4]);
+    const withSuffix = new Uint8Array(app.length + 16);
+    withSuffix.set(app);
+    withSuffix.set(suffix, app.length);
+    assert.deepEqual(stripDfuSuffix(withSuffix), app);
+    assert.deepEqual(stripDfuSuffix(app), app);
+    assert.deepEqual(imagesFromFile("firmware.bin", withSuffix.buffer, target).app, app);
 });
 
 test("blank chip without a boot stub image is refused", async () => {
