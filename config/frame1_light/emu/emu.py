@@ -121,6 +121,15 @@ class Sim:
 
         self.sp0, self.pc0 = struct.unpack("<II", img[:8])
 
+    def load_image(self, elf, binpath, base, boot=False):
+        """Add another image (e.g. the boot stub). boot=True makes reset() start from it."""
+        img = open(binpath, "rb").read()
+        self.uc.mem_write(base, img)
+        self.syms = sorted(self.syms + load_symbols(elf))
+        self.sym_addr.update({name: addr for addr, name in load_symbols(elf)})
+        if boot:
+            self.sp0, self.pc0 = struct.unpack("<II", img[:8])
+
     # ---- helpers -------------------------------------------------------------------------
     def sym(self, addr):
         i = bisect.bisect_right([a for a, _ in self.syms], addr) - 1
@@ -411,3 +420,19 @@ class Sim:
                 "period_us": (min(periods) / US, max(periods) / US) if periods else None,
             })
         return out
+
+
+BUILD_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".pio", "build")
+APP_BASE = 0x08020000
+
+
+def firmware_sim(with_bootloader=True, **kw):
+    """The Frame1 layout: HayBox (frame1_light) at 0x08020000, started through the boot stub
+    (frame1_light_bootloader) at 0x08000000 like on hardware. with_bootloader=False starts the
+    app directly, as behind the factory Frame1 bootloader."""
+    app = os.path.join(BUILD_ROOT, "frame1_light")
+    sim = Sim(os.path.join(app, "firmware.elf"), os.path.join(app, "firmware.bin"), APP_BASE, **kw)
+    if with_bootloader:
+        boot = os.path.join(BUILD_ROOT, "frame1_light_bootloader")
+        sim.load_image(os.path.join(boot, "firmware.elf"), os.path.join(boot, "firmware.bin"), 0x08000000, boot=True)
+    return sim

@@ -15,8 +15,13 @@ bool g_hse_ok = false;
 #define DFU_MAGIC 0xDF00B007u
 
 // CCM RAM is not touched by our startup code, and is unlikely to be used by the Frame1
-// bootloader, so this survives the reset in reboot_to_dfu().
-__attribute__((section(".noinit_ccm"))) static volatile uint32_t dfu_request;
+// bootloader, so this survives the reset in reboot_to_dfu(). A boot stub in front of the app
+// (e.g. config/frame1_light/bootloader) may act on it first, so it sits at a fixed address: the
+// start of CCM RAM (checked in common.ld).
+extern "C" {
+__attribute__((section(".noinit_ccm"))) volatile uint32_t g_dfu_request;
+}
+#define dfu_request g_dfu_request
 
 extern "C" void dfu_check_and_jump(void) {
     if (dfu_request != DFU_MAGIC) {

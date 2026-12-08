@@ -1,14 +1,15 @@
 # Frame1 firmware emulation tests
 
 Runs the compiled Frame1 firmware on the Unicorn CPU emulator with simulated STM32F303
-peripherals and a GameCube console on PD3. Build first (`pio run -e frame1_light`),
-then:
+peripherals and a GameCube console on PD3. It loads the app at `0x08020000` and the boot stub
+at `0x08000000` and boots through the stub, like the hardware. Build both first
+(`pio run -e frame1_light -e frame1_light_bootloader`), then:
 
 ```
 pip install unicorn
 python test_gc.py [console_bit_us] [poll_interval_us] [polls]   # e.g. 4.0 8000 125
 python test_usb.py [x]                                          # USB bring-up (x = adapter mode)
-python test_dfu.py                                              # Start-hold -> ROM DFU
+python test_dfu.py                                              # boot stub: app / Start / flag / no app -> ROM DFU
 python test_configurator.py                                     # configurator protocol + flash
 python test_ruleset.py                                          # Melee targets vs ruleset
 ```

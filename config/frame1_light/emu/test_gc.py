@@ -3,7 +3,7 @@
 import os
 import sys
 
-from emu import Console, Sim, US
+from emu import Console, firmware_sim, US
 
 BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".pio", "build", "frame1_light")
 POLL = bytes([0x40, 0x03, 0x00])
@@ -28,7 +28,7 @@ t_end = t + 500 * US
 # Press A + Left halfway through the run phase (PB1 = A, PE4 = Left).
 press_at = poll_start + (npolls - 15) * poll_us * US
 
-sim = Sim(os.path.join(BUILD, "firmware.elf"), os.path.join(BUILD, "firmware.bin"), 0x08000000, console=con)
+sim = firmware_sim(console=con)
 sim.reset()
 sim.run(press_at)
 print(f"t={sim.t / US / 1000:.2f} ms, pc={sim.sym(sim.pc)}")

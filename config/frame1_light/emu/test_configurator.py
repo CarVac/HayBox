@@ -14,7 +14,7 @@ from cobs import cobs
 from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1
 
 import config_pb2 as pb
-from emu import Sim, US
+from emu import Sim, firmware_sim, US
 
 BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".pio", "build", "frame1_light")
 C_DOWN = (1, 0)  # PB0
@@ -76,8 +76,7 @@ def transact(sim, host, cmd, payload=b"", ms=50):
     return host.packets()
 
 
-sim = Sim(os.path.join(BUILD, "firmware.elf"), os.path.join(BUILD, "firmware.bin"), 0x08000000,
-          pressed={C_DOWN}, usb_host=True)
+sim = firmware_sim(pressed={C_DOWN}, usb_host=True)
 host = Host(sim)
 sim.reset()
 sim.run(30_000 * US)

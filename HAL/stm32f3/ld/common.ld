@@ -121,3 +121,6 @@ SECTIONS
 
     .ARM.attributes 0 : { *(.ARM.attributes) }
 }
+
+/* Boot stubs read the reboot-to-DFU flag at a fixed address. */
+ASSERT(g_dfu_request == ORIGIN(CCMRAM), "g_dfu_request must be at the start of CCM RAM")

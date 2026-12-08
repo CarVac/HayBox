@@ -1,10 +1,10 @@
 """USB host scenario: data line held low by host pull-downs -> USB bring-up."""
 import os
 import sys
-from emu import Sim, US
+from emu import Sim, firmware_sim, US
 BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".pio", "build", "frame1_light")
 pressed = {(4, 13)} if "x" in sys.argv[1:] else set()  # PE13 = X -> GCC adapter mode
-sim = Sim(os.path.join(BUILD, "firmware.elf"), os.path.join(BUILD, "firmware.bin"), 0x08000000, usb_host=True, pressed=pressed)
+sim = firmware_sim(usb_host=True, pressed=pressed)
 sim.time_warp = True  # TIM2 reads jump ahead so delay(1000) doesn't take minutes to emulate
 sim.reset()
 tud_task = sim.sym_addr.get("tud_task_ext")

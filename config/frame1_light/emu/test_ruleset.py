@@ -22,7 +22,7 @@ from collections import defaultdict
 from unicorn.arm_const import (UC_ARM_REG_LR, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2,
                                UC_ARM_REG_R3, UC_ARM_REG_SP)
 
-from emu import Sim, US
+from emu import Sim, firmware_sim, US
 
 BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".pio", "build", "frame1_light")
 
@@ -31,8 +31,7 @@ BTN = dict(right=1, down=2, left=3, l=4, b=17, x=18, z=19, up=20, r=21, y=22, ls
            mod_x=33, mod_y=34, a=41, c_down=42, c_left=43, c_up=44, c_right=45, start=49)
 
 # ---- boot to a configured Melee mode -----------------------------------------------------------
-sim = Sim(os.path.join(BUILD, "firmware.elf"), os.path.join(BUILD, "firmware.bin"), 0x08000000,
-          usb_host=True)
+sim = firmware_sim(usb_host=True)
 sim.stub("usb_init(", lambda s: None)
 sim.stub("usb_task(", lambda s: None)
 sim.stub("usb_hid_ready(", lambda s: 0)
