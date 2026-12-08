@@ -1,6 +1,7 @@
-import { ConfigEditor } from "./editor.js";
 import { HayBoxDevice } from "./haybox-device.js";
+import { LAYOUTS, layoutFor } from "./layouts.js";
 import { configToObject, decodeConfig, encodeConfig, loadSchema } from "./schema.js";
+import { VisualEditor } from "./ui.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -22,22 +23,43 @@ function setConnected(connected) {
     for (const id of ["read", "write", "reboot", "bootloader", "disconnect"]) {
         $(id).disabled = !connected;
     }
-    $("connect").disabled = connected;
+    $("connect").hidden = connected;
     if (!connected) $("device").textContent = "Not connected";
 }
 
 function setConfig(object, source) {
     config = object;
     dirty = false;
-    editor.render(config);
-    $("editor-section").hidden = false;
+    editor.load(config);
+    $("welcome").hidden = true;
+    $("workspace").hidden = false;
     $("export").disabled = false;
-    $("config-source").textContent = source;
+    log(source);
     updateDirty();
 }
 
 function updateDirty() {
     $("dirty").hidden = !dirty;
+    $("write").classList.toggle("attention", dirty);
+}
+
+function localStorageGet(key) {
+    try {
+        return localStorage.getItem(`haybox-configurator:${key}`);
+    } catch {
+        return null;
+    }
+}
+
+function setLayout(layoutId) {
+    if (!LAYOUTS[layoutId]) layoutId = "generic";
+    $("layout").value = layoutId;
+    editor.setLayout(layoutId);
+    try {
+        localStorage.setItem("haybox-configurator:layout", layoutId);
+    } catch {
+        // Storage unavailable (private window etc.); the choice just isn't remembered.
+    }
 }
 
 async function connect() {
@@ -56,8 +78,10 @@ async function connect() {
         });
         setConnected(true);
         const info = await device.getDeviceInfo();
+        const layoutId = layoutFor(info.device_name);
         $("device").textContent =
-            `${info.device_name || "device"} - ${info.firmware_name} ${info.firmware_version}`;
+            `${LAYOUTS[layoutId].name} · ${info.firmware_name} ${info.firmware_version}`;
+        setLayout(layoutId);
         log(`Connected to ${$("device").textContent}`);
         await readConfig();
     } catch (e) {
@@ -76,8 +100,7 @@ async function readConfig() {
     if (dirty && !confirm("Discard unsaved changes and read the config from the device?")) return;
     try {
         const bytes = await device.getConfigBytes();
-        setConfig(decodeConfig(schema, bytes), `Read from device (${bytes.length} bytes)`);
-        log("Config read from device");
+        setConfig(decodeConfig(schema, bytes), `Config read from the controller (${bytes.length} bytes)`);
     } catch (e) {
         log(`Read failed: ${e.message}`, "error");
     }
@@ -89,7 +112,7 @@ async function writeConfig() {
         await device.setConfigBytes(bytes);
         dirty = false;
         updateDirty();
-        log(`Config saved to device (${bytes.length} bytes). Reboot for it to take effect.`, "success");
+        log(`Saved to the controller (${bytes.length} bytes). Restart it for the changes to take effect.`, "success");
     } catch (e) {
         log(`Write failed: ${e.message}`, "error");
     }
@@ -123,10 +146,10 @@ async function importJson(file) {
     try {
         const parsed = JSON.parse(await file.text());
         const message = schema.Config.fromObject(parsed);
-        setConfig(configToObject(schema, message), `Imported from ${file.name}`);
+        setConfig(configToObject(schema, message), `Opened ${file.name}`);
         dirty = true;
         updateDirty();
-        log(`Imported ${file.name}. Write it to the device to apply.`);
+        log(`Imported ${file.name}. Save it to the controller to apply.`);
     } catch (e) {
         log(`Import failed: ${e.message}`, "error");
     }
@@ -139,9 +162,23 @@ async function main() {
         log(`Failed to load config schema: ${e.message}`, "error");
         return;
     }
-    editor = new ConfigEditor($("editor"), schema, () => {
-        dirty = true;
-        updateDirty();
+    editor = new VisualEditor({
+        main: $("main"),
+        nav: $("nav"),
+        schema,
+        onChange: () => {
+            dirty = true;
+            updateDirty();
+        },
+    });
+    for (const [id, layout] of Object.entries(LAYOUTS)) {
+        $("layout").append(new Option(layout.name, id));
+    }
+    $("layout").addEventListener("change", (e) => setLayout(e.target.value));
+    setLayout(localStorageGet("layout") ?? "generic");
+    // Close the "More" menu after picking something in it.
+    $("export").closest("details").addEventListener("click", (e) => {
+        if (e.target.closest(".menu-items")) e.currentTarget.open = false;
     });
     setConnected(false);
     $("export").disabled = true;

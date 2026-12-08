@@ -39,7 +39,7 @@ function comment(field) {
     return (field.comment || "").replace(/\s+/g, " ").trim();
 }
 
-function el(tag, attrs = {}, ...children) {
+export function el(tag, attrs = {}, ...children) {
     const node = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
         if (k === "class") node.className = v;

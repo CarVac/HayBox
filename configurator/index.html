@@ -11,55 +11,60 @@
     <script type="module" src="js/app.js"></script>
 </head>
 <body>
-<header>
+<header class="topbar">
     <h1>HayBox Configurator</h1>
     <span id="device" class="device">Not connected</span>
+    <span class="spacer"></span>
+    <div class="actions">
+        <button id="connect" class="primary">Connect</button>
+        <button id="read" title="Read the config from the controller, discarding unsaved changes">Reload</button>
+        <button id="write" class="primary" title="Save the config to the controller">Save to controller</button>
+        <button id="reboot" title="Restart the controller so saved changes take effect">Restart controller</button>
+        <details class="menu">
+            <summary class="button">More</summary>
+            <div class="menu-items">
+                <button id="export">Export JSON</button>
+                <label class="button">Import JSON <input id="import" type="file" accept=".json,application/json" hidden></label>
+                <button id="bootloader" title="Restart into the firmware-update bootloader">Restart to bootloader</button>
+                <button id="disconnect">Disconnect</button>
+            </div>
+        </details>
+    </div>
 </header>
 
-<main>
-    <p id="unsupported" class="notice error" hidden>
-        This browser doesn't support Web Serial. Use desktop Chrome or Edge.
-    </p>
+<p id="unsupported" class="notice error page" hidden>
+    This browser doesn't support Web Serial. Use desktop Chrome or Edge.
+</p>
 
-    <section class="panel">
-        <h2>1. Connect</h2>
-        <ol class="steps">
-            <li>Plug the controller in while holding its configurator button
-                (C-Down on the default layout). It shows up as a serial port.</li>
-            <li>Click <b>Connect</b> and pick the port.</li>
-        </ol>
-        <div class="actions">
-            <button id="connect" class="primary">Connect</button>
-            <button id="disconnect">Disconnect</button>
-            <button id="read">Read config</button>
-            <button id="write" class="primary">Write config</button>
-            <button id="reboot">Reboot</button>
-            <button id="bootloader" title="Reboot into the firmware-update bootloader">Reboot to bootloader</button>
-        </div>
-        <div class="actions">
-            <button id="export">Export JSON</button>
-            <label class="button">Import JSON <input id="import" type="file" accept=".json,application/json" hidden></label>
-        </div>
-    </section>
+<section id="welcome" class="welcome page">
+    <h2>Connect your controller</h2>
+    <ol class="steps">
+        <li>Plug the controller in while holding its configurator button (C-Down on the default
+            layout). It shows up as a serial port instead of a gamepad.</li>
+        <li>Click <b>Connect</b> and pick the port. The current settings load automatically.</li>
+        <li>Make your changes, click <b>Save to controller</b>, then <b>Restart controller</b>.</li>
+    </ol>
+    <p class="hint">No controller handy? <b>More → Import JSON</b> opens a saved config file.</p>
+</section>
 
-    <section id="editor-section" class="panel" hidden>
-        <h2>2. Edit <small id="config-source"></small> <span id="dirty" class="dirty" hidden>unsaved changes</span></h2>
-        <p class="hint">
-            Buttons use HayBox's positional names (LF = left fingers, LT = left thumb, MB = middle,
-            RT = right thumb, RF = right fingers); the name in brackets is that button on the default
-            layout. Settings that point at another list (e.g. <i>default mode config</i>) are
-            1-based positions in that list; 0 means none. Changes apply after writing and rebooting.
-        </p>
-        <div id="editor"></div>
-    </section>
+<div id="workspace" class="workspace page" hidden>
+    <nav id="nav" class="sidebar" aria-label="Sections"></nav>
+    <main id="main" class="content"></main>
+    <div class="sidebar-foot">
+        <label class="field">
+            <span>Controller layout</span>
+            <select id="layout"></select>
+        </label>
+        <span id="dirty" class="dirty" hidden>Unsaved changes</span>
+    </div>
+</div>
 
-    <section class="panel">
-        <h2>Log</h2>
-        <div id="log" class="log"></div>
-    </section>
-</main>
+<details class="log-panel page">
+    <summary>Log</summary>
+    <div id="log" class="log"></div>
+</details>
 
-<footer>
+<footer class="page">
     Part of <a href="https://github.com/CarVac/HayBox">HayBox</a>. Config format:
     <a href="https://github.com/JonnyHaystack/HayBox-proto">HayBox-proto</a>.
     Runs entirely in your browser; nothing is uploaded.
