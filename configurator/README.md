@@ -1,8 +1,12 @@
-# HayBox web configurator
+# HayBox web configurator (Frame1 Light)
 
 A static web page for reading and changing the configuration of a controller running HayBox
 (`configurator` branch firmware). It talks to the controller over USB serial with the Web Serial
 API, so it needs **desktop Chrome or Edge**. Everything runs in the browser; nothing is uploaded.
+
+The page is presented as the *HayBox Frame1 Light Configurator*: firmware install and updates are
+Frame1 Light specific, while the settings editor works with any `configurator`-branch HayBox
+controller (other layouts are in `js/layouts.js`).
 
 Hosted with GitHub Pages by `.github/workflows/configurator-pages.yml` (enable it once under
 Settings → Pages → Source: GitHub Actions). To run it locally, serve this folder over HTTP (Web
@@ -18,7 +22,7 @@ To try the updater locally, build and bundle the firmware first (from the repo r
 
 ## Using it
 
-1. Plug the controller in while holding its configurator button (C-Down on the default layout,
+1. Plug the controller into a USB port (not through a GameCube adapter) while holding its configurator button (C-Down on the default layout,
    `BTN_RT2`). It enumerates as a USB serial port.
 2. **Connect** and pick the port. The device info and current config are read automatically.
 3. Edit, **Save to controller**, then **Restart controller**.

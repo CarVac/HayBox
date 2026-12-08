@@ -3,8 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>HayBox Configurator</title>
-    <meta name="description" content="Read and change the configuration of a controller running HayBox firmware.">
+    <title>HayBox Frame1 Light Configurator</title>
+    <meta name="description" content="Install, update and configure HayBox firmware on the Frame1 Light controller.">
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="style.css">
     <script src="vendor/protobuf.min.js"></script>
@@ -12,7 +12,7 @@
 </head>
 <body>
 <header class="topbar">
-    <h1>HayBox Configurator</h1>
+    <h1>HayBox <span class="brand-sub">Frame1 Light Configurator</span></h1>
     <span id="device" class="device">Not connected</span>
     <span class="spacer"></span>
     <div class="actions">
@@ -39,13 +39,14 @@
 
 <section id="welcome" class="welcome page">
     <h2>What would you like to do?</h2>
+    <p class="hint">For the Frame1 Light. Changing settings also works with other controllers running HayBox.</p>
     <div class="choices">
         <div class="choice">
             <h3>Change my settings</h3>
             <p>Remap buttons, pick the mode it starts in, and more.</p>
             <ol class="steps">
                 <li>Unplug the controller.</li>
-                <li>Hold <b>C-Down</b> and plug it back in. It shows up as a serial port instead of a gamepad.</li>
+                <li>Hold <b>C-Down</b> and plug it into a USB port on your computer (directly, not through a GameCube adapter). It shows up as a serial port instead of a gamepad.</li>
                 <li>Click <b>Connect</b> and pick it from the list.</li>
             </ol>
             <button id="welcome-connect" class="primary">Connect</button>

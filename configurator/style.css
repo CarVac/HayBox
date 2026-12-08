@@ -66,6 +66,7 @@ body {
     z-index: 5;
 }
 h1 { font-size: 1.2rem; margin: 0; }
+.brand-sub { font-weight: 500; }
 h2 { font-size: 1.15rem; margin: 0 0 8px; }
 h3 { font-size: 1rem; margin: 0 0 6px; }
 h4 { font-size: 0.9rem; margin: 14px 0 6px; color: var(--muted); }

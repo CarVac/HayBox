@@ -652,7 +652,7 @@ export class VisualEditor {
             },
         }, "Add connection"));
         list.append(el("p", { class: "hint" },
-            "Holding Start while plugging in always enters the firmware-update bootloader, whatever is set here."));
+            "Holding Start while plugging into USB always enters the firmware-update bootloader, whatever is set here."));
         return [intro, list];
     }
 

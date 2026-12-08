@@ -83,11 +83,11 @@ export class Updater {
                 ? el("div", {},
                     el("p", {}, "Your controller is connected to this page right now, so it can restart itself into update mode."),
                     el("button", { onclick: () => this.onRebootToBootloader() }, "Restart into update mode"),
-                    el("p", { class: "hint" }, `Or do it by hand: unplug it, then hold ${button} while plugging it back in.`))
+                    el("p", { class: "hint" }, `Or do it by hand: unplug it, then hold ${button} while plugging it into a USB port on your computer.`))
                 : el("ol", { class: "substeps" },
                     el("li", {}, "Unplug the controller."),
                     el("li", {}, "Hold ", el("b", {}, this.migrate ? `${button} (the rightmost button)` : button),
-                        " and plug it back in. Keep holding for a second, then let go."),
+                        " and plug it into a USB port on your computer (directly, not through a GameCube adapter). Keep holding for a second, then let go."),
                     el("li", {}, "It won't work as a controller in this mode. That's expected.")),
             this.migrate ? el("p", { class: "hint" },
                 "This is the original firmware's update mode, the same one the Frame1 Firmware Updater uses.") : null);
@@ -107,10 +107,10 @@ export class Updater {
         const after = this.migrate ? el("div", { class: "card" },
             el("h3", {}, "Good to know"),
             el("ul", {},
-                el("li", {}, "After switching, hold ", el("b", {}, fw.updateButton), " while plugging in for update mode, and ",
+                el("li", {}, "After switching, hold ", el("b", {}, fw.updateButton), " while plugging into USB for update mode, and ",
                     el("b", {}, fw.configuratorButton), " to change settings on this page."),
                 el("li", {}, "The original Frame1 bootloader is kept, so you can go back: hold ", el("b", {}, fw.factoryUpdateButton),
-                    " while plugging in and use the official Frame1 Firmware Updater with the original firmware file."),
+                    " while plugging into USB and use the official Frame1 Firmware Updater with the original firmware file."),
                 el("li", {}, "Settings made with the old Frame1 remapper don't carry over; HayBox starts with its default layout."))) : null;
 
         this.container.replaceChildren(
@@ -129,7 +129,7 @@ export class Updater {
         return el("details", { class: "help" },
             el("summary", {}, "It's not in the list"),
             el("ul", {},
-                el("li", {}, "Make sure you were holding the button while plugging in. Unplug and try again."),
+                el("li", {}, "Make sure it's plugged into a USB port on your computer, not a GameCube adapter, and that you held the button while plugging it in. Unplug and try again."),
                 el("li", {}, el("b", {}, "Windows: "), "the controller needs the WinUSB driver in update mode. If you've ever used the Frame1 Firmware Updater ",
                     "or STM32CubeProgrammer on this computer, it's already installed. Otherwise, install it once with ",
                     el("a", { href: "https://zadig.akeo.ie/", target: "_blank", rel: "noopener" }, "Zadig"),
@@ -154,14 +154,14 @@ export class Updater {
             const fw = LAYOUTS[this.layoutId].firmware;
             return el("div", { class: "notice success" },
                 el("p", {}, el("b", {}, "Done!"), ` Your controller is restarting with ${this.file ? this.file.name : this.bundledLabel(this.layoutId)}. Your settings were kept.`),
-                el("p", {}, "If it doesn't come back as a controller within a few seconds, unplug it and plug it back in."),
+                el("p", {}, "If it doesn't come back as a controller within a few seconds, unplug it and plug it back into the USB port."),
                 this.result?.boot.kind !== "stub" ? el("p", {}, "From now on: hold ", el("b", {}, fw.updateButton),
-                    " while plugging in for update mode, ", el("b", {}, fw.configuratorButton), " for this configurator.") : null,
+                    " while plugging into USB for update mode, ", el("b", {}, fw.configuratorButton), " for this configurator.") : null,
                 el("button", { onclick: () => this.onBack() }, "Back to the configurator"));
         }
         return el("div", { class: "notice error" },
             el("p", {}, el("b", {}, "The update didn't finish: "), this.error),
-            el("p", {}, "Nothing is lost: the controller stays in update mode (or goes back to it when plugged in), so you can just try again."));
+            el("p", {}, "Nothing is lost: the controller stays in update mode (or goes back to it when plugged into USB), so you can just try again."));
     }
 
     async pickFile(file) {
