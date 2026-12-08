@@ -45,17 +45,18 @@ can't produce an accurate 48 MHz USB clock.
 
 ## Flash layout
 
-| Range | Stock | HayBox `frame1_light` | HayBox `frame1_light_app` |
+| Range | Stock | HayBox | HayBox switched from stock |
 |---|---|---|---|
-| `0x08000000`–`0x0801FFFF` (128 KB) | Frame1 bootloader | firmware | Frame1 bootloader (kept) |
-| `0x08020000`–`0x08077FFF` | Frame1 app (v2.1b3 is ~40 KB) | firmware (cont.) | firmware |
+| `0x08000000`–`0x0801FFFF` (128 KB) | Frame1 bootloader | boot stub (`bootloader/`, < 1 KB) | Frame1 bootloader (kept) |
+| `0x08020000`–`0x08077FFF` | Frame1 app (v2.1b3 is ~40 KB) | HayBox | HayBox |
 | `0x08078000`–`0x0807FFFF` (32 KB) | unused | saved config | saved config |
 | `0x1FFFD800` | STM32 ROM bootloader (system memory) | | |
 
-The official Frame1 Firmware Updater runs `STM32_Programmer_CLI -c port=USB1 -q -d file.hex`,
-which only rewrites the pages the `.hex` covers, so updates never touch the Frame1 bootloader.
-Holding **Up** on plug-in made the Frame1 bootloader enter DFU. Once something is flashed at
-`0x08000000` that bootloader is gone; see [flashing.md](flashing.md).
+Flash pages are 2 KB. The official Frame1 Firmware Updater runs
+`STM32_Programmer_CLI -c port=USB1 -q -d file.hex`, which only rewrites the pages the `.hex`
+covers, so its updates never touched the Frame1 bootloader. Holding **Up** on plug-in makes the
+Frame1 bootloader enter DFU. HayBox keeps the same split: updates only rewrite the app; see
+[flashing.md](flashing.md).
 
 ## Pin map
 

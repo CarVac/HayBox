@@ -23,7 +23,8 @@ HAL/stm32f3/
 config/frame1_light/
   config.cpp                 button map, straps, main loop
   board.cpp, frame1_board.hpp  board hooks: line switch, USB pull-up, parked outputs
-  frame1_bootloader_app.ld   linker script for the 0x08020000 app slot
+  frame1_app.ld              linker script: app at 0x08020000
+  bootloader/                boot stub at 0x08000000 (boot.c, bootloader.ld)
   emu/                       emulator test harness
 ```
 
@@ -31,10 +32,35 @@ No Arduino or STM32Cube framework is used: the build is bare metal, with Platfor
 `ststm32` platform providing the toolchain (GCC 12; CMSIS 6 headers need a newer GCC than the
 platform default 7.2.1, hence the pinned `platform_packages`).
 
+## Boot stub and updates
+
+The app is linked at `0x08020000`, behind a boot stub at `0x08000000`
+(`config/frame1_light/bootloader/boot.c`, < 1 KB, its own build env). On every reset the stub:
+
+1. enters the ROM DFU bootloader if the app left `0xDF00B007` in `g_dfu_request` (first word of
+   CCM RAM, pinned there by an `ASSERT` in `common.ld`; set by `reboot_to_dfu()`), clearing it;
+2. enters ROM DFU if Start is held (read like the app does, including the PB12/PB13 straps,
+   16 samples over ~2 ms);
+3. enters ROM DFU if `0x08020000` doesn't hold a plausible vector table (SP in RAM, reset vector
+   inside the app area);
+4. otherwise sets VTOR to `0x08020000`, loads the app's SP and jumps.
+
+It runs on the reset-default HSI clock, uses no static RAM and no interrupts, and restores the
+GPIO registers it touched, so the app sees reset state. The ROM DFU entry is the same sequence as
+the app's (`dfu_check_and_jump` below). The app keeps its own Start check and flag check, so it
+also works behind the factory Frame1 bootloader, which sits at the same address.
+
+The web configurator's updater (`configurator/js/firmware.js`) relies on step 3: it erases the
+app's first page before anything else and writes it (the vector table) last, so an update
+interrupted at any point leaves no valid app and the stub drops into DFU on the next plug-in. It
+only writes the boot area when there's no stub there yet (blank flash, or an old HayBox image
+linked at `0x08000000`, detected by reading the area back over DFU), and never when it finds
+something else (the factory Frame1 bootloader).
+
 ## Startup
 
-The image may be entered from the factory Frame1 bootloader, the ROM bootloader's "go" command,
-or a clean reset, so `Reset_Handler` assumes nothing: it reloads MSP, points VTOR at its own
+The image may be entered from the boot stub, the factory Frame1 bootloader, the ROM bootloader's
+"go" command, or a clean reset, so `Reset_Handler` assumes nothing: it reloads MSP, points VTOR at its own
 table, disables and clears every NVIC interrupt, stops SysTick, then copies `.data` and clears
 `.bss`. Clock setup first drops to HSI and stops the PLL in case a bootloader left it running.
 

@@ -24,9 +24,10 @@ Most of these will bite anyone porting other firmware to this board.
 ## 2. Stock firmware isn't at the start of flash
 
 The stock image's vector table is at `0x08020000`; a 128 KB Frame1 bootloader sits in front of it
-and handles the hold-Up-for-DFU entry. The official updater only rewrites the app area. Anything
-linked at `0x08000000` replaces that bootloader (fine, but you lose hold-Up and the easy way back
-to stock). Both link addresses are supported (`frame1_light`, `frame1_light_app`).
+and handles the hold-Up-for-DFU entry. The official updater only rewrites the app area. The
+first builds of this port were linked at `0x08000000`, replacing that bootloader. The port now
+keeps the same split: HayBox at `0x08020000`, behind either the factory bootloader or HayBox's
+own boot stub (see [firmware.md](firmware.md)).
 
 ## 3. Flash verify failed after a "successful" download
 
@@ -82,7 +83,20 @@ The original multimeter notes had Start on PD1 and no Select/Home. The stock fir
 turned out to be **configuration straps**, not buttons: the stock scan XORs every button with them
 (both low = active-high switches).
 
-## 9. Smaller things
+## 9. Web updater on real hardware
+
+The WebUSB DfuSe flasher (`configurator/js/dfu.js`) passed its tests against a simulated ROM
+bootloader but hit two differences on hardware:
+
+* **DNLOAD stalls after an UPLOAD.** After reading flash, the ROM is in `dfuUPLOAD_IDLE` and stalls
+  every DNLOAD (including "set address") until an ABORT returns it to `dfuIDLE`. The simulator
+  allowed it. **Fix:** every read ends with ABORT; the simulator now stalls like the ROM.
+* **Chrome on Windows leaves `interfaceName` empty.** The flasher found the flash alternate
+  setting by its name (`@Internal Flash /0x08000000/256*0002Kg`), which Node's `usb` package fills
+  in but Chrome on Windows doesn't. **Fix:** read the configuration and string descriptors directly
+  when the name is missing (as webdfu does).
+
+## 10. Smaller things
 
 * `min`/`max` helpers returning `decltype(a < b ? a : b)` returned a reference to a by-value
   parameter (dangling). GCC's `-Wdangling-pointer` caught it; they now return by value.
