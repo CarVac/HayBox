@@ -1,5 +1,5 @@
 // USB DFU 1.1 with ST's DfuSe extensions (set address, page erase, leave), over WebUSB. Talks to
-// the STM32 ROM bootloader (AN3156). Works with any object implementing the WebUSB USBDevice
+// the STM32 ROM bootloader (AN3156) and ST's DfuSe-style DFU firmware in flash. Works with any object implementing the WebUSB USBDevice
 // API, so it also runs under Node with the `usb` package's WebUSB, or a mock in the tests.
 
 const REQ = { DNLOAD: 1, UPLOAD: 2, GETSTATUS: 3, CLRSTATUS: 4, ABORT: 6 };
@@ -209,17 +209,16 @@ export class DfuseDevice {
         return this.memory.segments.find((s) => address >= s.start && address < s.end);
     }
 
-    // Erase every page overlapping [start, start + length). `pageSize` overrides the page size
-    // from the memory map, for bootloaders whose map doesn't match the chip's real pages.
-    async erase(start, length, onProgress, pageSize) {
+    // Erase every page (sector, in the memory map's terms) overlapping [start, start + length),
+    // one erase command at the start of each, with the sizes the bootloader's own map gives.
+    async erase(start, length, onProgress) {
         const pages = [];
         for (let a = start; a < start + length;) {
             const seg = this.segmentAt(a);
             if (!seg || !seg.erasable) throw new DfuseError(`Address 0x${a.toString(16)} isn't erasable`);
-            const size = pageSize ?? seg.pageSize;
-            const page = a - ((a - seg.start) % size);
+            const page = a - ((a - seg.start) % seg.pageSize);
             pages.push(page);
-            a = page + size;
+            a = page + seg.pageSize;
         }
         for (let i = 0; i < pages.length; i++) {
             await this.erasePage(pages[i]);
@@ -227,15 +226,22 @@ export class DfuseDevice {
         }
     }
 
-    // Program already-erased flash. Data is padded with 0xFF to a multiple of 4 bytes. One
-    // address command, then numbered blocks: block n lands at address + (n - 2) * transferSize.
+    // Transfers go in chunks of at most 1 KB, each with its own address command and block 2, the
+    // way the official Frame1 updater talks to both the ROM and the 2024 DFU bootloader. That
+    // doesn't depend on the bootloader turning block numbers into addresses with the transfer
+    // size it reports.
+    get chunkSize() {
+        return Math.min(this.transferSize, 1024);
+    }
+
+    // Program already-erased flash. Data is padded with 0xFF to a multiple of 4 bytes.
     async write(address, bytes, onProgress) {
         const padded = new Uint8Array((bytes.length + 3) & ~3).fill(0xff);
         padded.set(bytes);
-        const xfer = this.transferSize;
-        await this.setAddress(address);
-        for (let off = 0, block = 2; off < padded.length; off += xfer, block++) {
-            await this.out(REQ.DNLOAD, block, padded.subarray(off, off + xfer));
+        const xfer = this.chunkSize;
+        for (let off = 0; off < padded.length; off += xfer) {
+            await this.setAddress(address + off);
+            await this.out(REQ.DNLOAD, 2, padded.subarray(off, off + xfer));
             await this.waitForDownload(`Write 0x${(address + off).toString(16)}`);
             onProgress?.(Math.min(off + xfer, padded.length), padded.length);
         }
@@ -243,19 +249,18 @@ export class DfuseDevice {
 
     async read(address, length, onProgress) {
         const out = new Uint8Array(length);
-        const xfer = this.transferSize;
+        const xfer = this.chunkSize;
         // UPLOAD needs dfuIDLE, and the ROM refuses DNLOAD (commands) until an upload is ended
         // with ABORT.
-        await this.setAddress(address);
-        await this.abort();
-        try {
-            for (let off = 0, block = 2; off < length; off += xfer, block++) {
-                const chunk = await this.in(REQ.UPLOAD, block, Math.min(xfer, length - off));
-                out.set(chunk, off);
-                onProgress?.(Math.min(off + xfer, length), length);
-            }
-        } finally {
+        for (let off = 0; off < length; off += xfer) {
+            await this.setAddress(address + off);
             await this.abort();
+            try {
+                out.set(await this.in(REQ.UPLOAD, 2, Math.min(xfer, length - off)), off);
+            } finally {
+                await this.abort();
+            }
+            onProgress?.(Math.min(off + xfer, length), length);
         }
         return out;
     }

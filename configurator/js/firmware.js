@@ -138,8 +138,8 @@ export async function inspectBootArea(dfu, target, onProgress) {
 }
 
 // Flash where it should be, and the app area writable. Page sizes aren't checked: the 2024
-// Frame1 bootloader's memory map doesn't use the chip's 2 KB pages; erases always go page by
-// page (target.pageSize) anyway.
+// Frame1 bootloader's memory map doesn't use the chip's 2 KB pages, and erases follow whatever
+// its map says, like the official Frame1 updater's.
 export function checkChip(dfu, target) {
     const mem = dfu.memory;
     const appSegs = mem ? mem.segments.filter((s) => s.start < target.appEnd && s.end > target.appStart) : [];
@@ -154,12 +154,13 @@ export function checkChip(dfu, target) {
 
 // images: { app: Uint8Array, boot?: Uint8Array }. report(stage, done, total) for progress,
 // log(text) for the transcript. Returns what was done.
-export async function update(dfu, target, images, { report = () => {}, log = () => {} } = {}) {
+export async function update(dfu, target, images, { report = () => {}, log = () => {}, allowFlashBootloader = false } = {}) {
     checkChip(dfu, target);
     // The DFU bootloader in flash on 2024 Frame1s ("STM32 DownLoad Firmware Update") took an
-    // erase and then failed for a tester, leaving no app. Until its behaviour is understood,
-    // refuse before touching anything.
-    if (dfu.isRom === false) {
+    // erase and then failed for a tester, leaving no app. Transfers now follow the official
+    // updater's pattern, but until that's confirmed on a 2024 controller, refuse before touching
+    // anything.
+    if (dfu.isRom === false && !allowFlashBootloader) {
         throw new DfuseError(`This controller's update mode is the Frame1 bootloader found on 2024 controllers ("${dfu.productName}"), ` +
             "which this page can't update safely yet. Nothing was changed: unplug it and it starts its current firmware as before.");
     }
@@ -179,14 +180,14 @@ export async function update(dfu, target, images, { report = () => {}, log = () 
     }
 
     // App: erase its first page first, so the boot stub sees no valid app until the very end and
-    // falls back to DFU if this is interrupted. Write the first page (vector table) last.
-    const page = target.pageSize;
+    // falls back to DFU if this is interrupted. Write the first chunk (vector table) last.
+    const head = dfu.chunkSize;
     report("Erasing", 0, 1);
-    await dfu.erase(target.appStart, app.length, (d, t) => report("Erasing", d, t), page);
-    if (app.length > page) {
-        await dfu.write(target.appStart + page, app.subarray(page), (d, t) => report("Writing", d, app.length));
+    await dfu.erase(target.appStart, app.length, (d, t) => report("Erasing", d, t));
+    if (app.length > head) {
+        await dfu.write(target.appStart + head, app.subarray(head), (d, t) => report("Writing", d, app.length));
     }
-    await dfu.write(target.appStart, app.subarray(0, page), () => report("Writing", app.length, app.length));
+    await dfu.write(target.appStart, app.subarray(0, head), () => report("Writing", app.length, app.length));
     report("Verifying", 0, 1);
     const readBack = await dfu.read(target.appStart, app.length, (d, t) => report("Verifying", d, t));
     const mismatch = readBack.findIndex((b, i) => b !== app[i]);
@@ -197,7 +198,7 @@ export async function update(dfu, target, images, { report = () => {}, log = () 
     // are rewritten the old image still boots.
     if (writeBoot) {
         report("Installing the bootloader", 0, 1);
-        await dfu.erase(target.bootStart, bootImage.length, undefined, page);
+        await dfu.erase(target.bootStart, bootImage.length);
         await dfu.write(target.bootStart, bootImage);
         const back = await dfu.read(target.bootStart, bootImage.length);
         if (back.some((b, i) => b !== bootImage[i])) throw new Error("Bootloader verify failed. Don't unplug; try again.");

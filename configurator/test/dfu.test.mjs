@@ -15,20 +15,27 @@ const CONFIG = 0x08078000;
 const STRINGS = { 4: "@Internal Flash  /0x08000000/256*0002Kg", 5: "@Option Bytes  /0x1FFFF800/01*016 e" };
 
 // Options for the factory bootloader on 2024 Frame1s. The real one's memory map is still unknown
-// beyond its name and range; this one uses page sizes other than 2 KB, like the report showed.
+// beyond its name and range; this one uses page sizes other than 2 KB, like the report showed,
+// erases whole map sectors, and (the worst case for the old once-per-write addressing) reports
+// a transfer size other than the one it turns block numbers into addresses with.
 const FACTORY = {
     productName: "STM32 DownLoad Firmware Update",
     map: "@Internal Flash   /0x08000000/04*016Ka,01*064Ka,03*128Kg",
-    transferSize: 1024,
+    transferSize: 2048,
+    blockSize: 1024,
+    eraseByMap: true,
     protectedBelow: 0x08020000, // refuses to read, erase or point at itself
 };
 
 class MockStm32Dfu {
     constructor(flashInit, { interfaceNames = true, productName = "STM32  BOOTLOADER", map = STRINGS[4],
-        transferSize = 2048, protectedBelow = 0 } = {}) {
+        transferSize = 2048, blockSize = transferSize, eraseByMap = false, protectedBelow = 0 } = {}) {
         this.interfaceNames = interfaceNames;
         this.strings = { ...STRINGS, 4: map };
         this.transferSize = transferSize;
+        this.blockSize = blockSize; // what block numbers advance the address by, and the buffer size
+        this.map = parseMemoryMap(map);
+        this.eraseByMap = eraseByMap;
         this.protectedBelow = protectedBelow;
         this.flash = new Uint8Array(SIZE).fill(0xff);
         if (flashInit) flashInit(this.flash);
@@ -102,8 +109,8 @@ class MockStm32Dfu {
         }
         if (setup.request === 2) { // UPLOAD
             assert.ok(this.state === 2 || this.state === 9, `UPLOAD in state ${this.state}`);
-            const addr = this.pointer + (setup.value - 2) * this.transferSize;
-            if (addr < this.protectedBelow) return { status: "stall" };
+            const addr = this.pointer + (setup.value - 2) * this.blockSize;
+            if (addr < this.protectedBelow || length > this.blockSize) return { status: "stall" };
             this.state = 9;
             return this.ok(this.flash.subarray(addr - FLASH, addr - FLASH + length));
         }
@@ -140,17 +147,20 @@ class MockStm32Dfu {
             } else {
                 assert.equal(d[0], 0x41);
                 assert.equal(d.length, 5, "no mass erase");
+                const seg = this.map.segments.find((g) => a >= g.start && a < g.end);
+                const size = this.eraseByMap ? seg.pageSize : PAGE;
                 this.pending = () => {
-                    assert.equal(a % PAGE, 0, "erase must be page aligned");
+                    assert.equal((a - seg.start) % size, 0, "erase must be page aligned");
                     assert.ok(a >= this.protectedBelow, "erase in the bootloader");
-                    this.flash.fill(0xff, a - FLASH, a - FLASH + PAGE);
+                    this.flash.fill(0xff, a - FLASH, a - FLASH + size);
                     this.erased.push(a);
                     this.log.push(["erase", a]);
                 };
             }
         } else {
-            const addr = this.pointer + (setup.value - 2) * this.transferSize;
+            const addr = this.pointer + (setup.value - 2) * this.blockSize;
             const bytes = Uint8Array.from(d);
+            if (bytes.length > this.blockSize) return { status: "stall" };
             this.pending = () => {
                 for (let i = 0; i < bytes.length; i++) this.flash[addr - FLASH + i] &= bytes[i];
                 this.log.push(["write", addr, bytes.length]);
@@ -181,11 +191,11 @@ function fakeBoot(version = 1) {
     return b;
 }
 
-async function run(mock, images) {
+async function run(mock, images, options) {
     const dfu = new DfuseDevice(mock);
     await dfu.open();
     assert.equal(dfu.transferSize, mock.transferSize);
-    return update(dfu, target, images);
+    return update(dfu, target, images, options);
 }
 
 const withConfig = (f) => f.fill(0x42, CONFIG - FLASH, CONFIG - FLASH + 64);
@@ -255,18 +265,19 @@ test("2024 Frame1 factory bootloader serving DFU: refused before anything is era
     assert.equal(mock.log.length, 0);
 });
 
-// The update path behind that bootloader, kept for when it's re-enabled.
-test.skip("2024 Frame1 factory bootloader serving DFU: odd memory map, 1 KB transfers, never read or touched", async () => {
+// The update path behind that bootloader, for when it's re-enabled.
+test("2024 Frame1 factory bootloader serving DFU (when allowed): map sectors, 1 KB chunks, never read or touched", async () => {
     const app = fakeApp();
     const factory = new Uint8Array(40000).map((_, i) => (i * 13) & 0xff);
     const mock = new MockStm32Dfu((f) => { f.set(factory, 0); f.fill(0, 0x20000, 0x20000 + 90000); withConfig(f); }, FACTORY);
-    const r = await run(mock, { app, boot: fakeBoot() });
+    const r = await run(mock, { app, boot: fakeBoot() }, { allowFlashBootloader: true });
     assert.equal(r.boot.kind, "factory");
     assert.equal(r.wroteBoot, false);
     assert.deepEqual(mock.flash.subarray(0, factory.length), factory);
     assert.deepEqual(mock.flash.subarray(0x20000, 0x20000 + app.length), app);
     assert.equal(mock.flash[CONFIG - FLASH], 0x42, "config kept");
-    assert.equal(mock.erased.length, Math.ceil(app.length / PAGE), "every 2 KB page erased once");
+    assert.deepEqual(mock.erased, [0x08020000], "one erase per map sector");
+    assert.ok(mock.log.filter((e) => e[0] === "write").every((e) => e[2] <= 1024), "1 KB chunks");
     assert.equal(mock.left, 0x08020000);
 });
 
