@@ -67,5 +67,5 @@ at 2 kHz, the same as the RP2040 build.
 | Configurator protocol, config saved across reboots | Verified on hardware and in the emulator |
 | Boot stub, web firmware update (incl. first install over an old `0x08000000` build) | Verified on hardware (Chrome, Windows) and in the emulator |
 | Frame1 Heavy | Works (reported by a Heavy owner); developed on a Light |
-| Switching from the original firmware (behind the factory bootloader) | Same update path; not yet tried on a controller with the factory bootloader. 2024 units enter update mode through a DFU bootloader of their own ("STM32 DownLoad Firmware Update"), which the web updater handles separately |
+| Switching from the original firmware (behind the factory bootloader) | Verified on hardware with stock 2.3.1 behind a stand-in for the newer units' factory bootloader; Frame1's real bootloader not yet exercised. 2024 units enter update mode through a DFU bootloader of their own ("STM32 DownLoad Firmware Update"), which the web updater refuses for now (see [docs/flashing.md](docs/flashing.md)) |
 | XInput, Switch, N64 backends | Not implemented |
