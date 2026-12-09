@@ -1,6 +1,6 @@
 # Ruleset check findings
 
-`config/frame1_light/emu/test_ruleset.py` runs the compiled Melee mode (`Melee20Button`, default
+`config/frame1/emu/test_ruleset.py` runs the compiled Melee mode (`Melee20Button`, default
 config of this branch, based on `configurator` @ `4c0c1d8` = Build 23.1 Legacy) for every
 combination of the 9 stick directions (plus both opposing pairs), 8 C-button states and 9
 modifiers (Mod X, Mod Y, L, R, LS, MS, B, Z, A): 45,056 combinations, 113 distinct stick targets.

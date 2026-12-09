@@ -1,7 +1,7 @@
 # Firmware architecture (STM32F303 port)
 
-How the HayBox port for the Frame1 Light is put together, for anyone changing it. Platform code is
-in `HAL/stm32f3` (generic STM32F303), board-specific code in `config/frame1_light`.
+How the HayBox port for the Frame1 (Light and Heavy) is put together, for anyone changing it. Platform code is
+in `HAL/stm32f3` (generic STM32F303), board-specific code in `config/frame1`.
 
 ## Layout
 
@@ -20,7 +20,7 @@ HAL/stm32f3/
   ld/                        linker scripts (common.ld + stm32f303xe.ld)
   tinyusb/                   TinyUSB 0.17.0 (vendored, MIT)
   include/cmsis/             CMSIS core + ST device headers (vendored)
-config/frame1_light/
+config/frame1/
   config.cpp                 button map, straps, main loop
   board.cpp, frame1_board.hpp  board hooks: line switch, USB pull-up, parked outputs
   frame1_app.ld              linker script: app at 0x08020000
@@ -35,7 +35,7 @@ platform default 7.2.1, hence the pinned `platform_packages`).
 ## Boot stub and updates
 
 The app is linked at `0x08020000`, behind a boot stub at `0x08000000`
-(`config/frame1_light/bootloader/boot.c`, < 1 KB, its own build env). On every reset the stub:
+(`config/frame1/bootloader/boot.c`, < 1 KB, its own build env). On every reset the stub:
 
 1. enters the ROM DFU bootloader if the app left `0xDF00B007` in `g_dfu_request` (first word of
    CCM RAM, pinned there by an `ASSERT` in `common.ld`; set by `reboot_to_dfu()`), clearing it;
@@ -74,7 +74,7 @@ The F303 has one core, so:
 
 * **Console:** every joybus command is handled inside the PD3 falling-edge interrupt (EXTI3,
   highest priority), like the stock Frame1 firmware. A poll plus reply takes ~400 µs.
-* **Main loop:** runs the 2 kHz scan on a fixed 500 µs grid (`config/frame1_light/config.cpp`),
+* **Main loop:** runs the 2 kHz scan on a fixed 500 µs grid (`config/frame1/config.cpp`),
   always passing the same 500 µs interval to `LimitOutputs()`. A tick delayed by a console
   transaction catches up on the grid rather than drifting.
 * **Hand-off:** the main loop publishes each new report with `GamecubeConsole::SetReport()`, which
@@ -153,7 +153,7 @@ at `0x1FFFD800`:
 
 ## Testing
 
-`config/frame1_light/emu/` runs the compiled firmware on the Unicorn CPU emulator with simulated
+`config/frame1/emu/` runs the compiled firmware on the Unicorn CPU emulator with simulated
 peripherals: a GameCube console driving PD3, USB bring-up, DFU entry, the configurator protocol
 (real packets, emulated flash controller), and a static ruleset check of the Melee mode. See its
 README.

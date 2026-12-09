@@ -1,6 +1,6 @@
 # Debugging history
 
-Problems hit while bringing HayBox up on the Frame1 Light, with the diagnosis and fix for each.
+Problems hit while bringing HayBox up on the Frame1 (on a Light), with the diagnosis and fix for each.
 Most of these will bite anyone porting other firmware to this board.
 
 ## 1. Every build "crashed" immediately (earlier Arduino/STM32duino attempt)

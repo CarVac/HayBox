@@ -1,9 +1,13 @@
-# Frame1 Light hardware reference
+# Frame1 hardware reference
 
 Everything here was established from a teardown, multimeter tracing, and disassembly of the stock
 firmware's setup code (`Frame1_v2.1b3.hex`). Each fact lists its source so it can be re-checked.
 See [reverse-engineering.md](reverse-engineering.md) for how to reproduce the stock-firmware
 findings.
+
+All of it was traced on a Frame1 **Light** V2. The **Heavy** runs the same stock image and the
+same HayBox build (confirmed by a Heavy owner); its optical switches are active high, which the
+straps below select (both low on the Heavy).
 
 ## Board
 
@@ -98,7 +102,7 @@ configures PD1, and PD2 is confirmed on hardware.)
 
 | GPIO | Function |
 |---|---|
-| PB12, PB13 | Read before every stock button scan (pulled up). If **both** are low, the stock firmware inverts every button bit, i.e. switches are active-high. Presumably a board-variant option. On the tested board they read high (active-low switches). The HayBox config honours them. |
+| PB12, PB13 | Read before every stock button scan (pulled up). If **both** are low, the stock firmware inverts every button bit, i.e. switches are active-high. A board-variant option: both low on the Heavy (optical switches), high on the Light. The HayBox config honours them. |
 
 ### Console / USB
 
@@ -147,3 +151,7 @@ These would be worth confirming with a scope or continuity tester:
    drive the external switch or something else that happens to be needed for USB.
 2. **PC10 and the passthrough outputs.** What they connect to.
 3. **Q1/Q2.** Which of the above they switch.
+4. **The 2024 factory bootloader's memory map.** It enumerates as "STM32 DownLoad Firmware
+   Update" and reports `Internal Flash` `0x08000000`–`0x08080000` in pages other than 2 KB; the
+   exact string isn't recorded yet (the web updater now logs it). See
+   [flashing.md](flashing.md#behind-the-factory-frame1-bootloader).

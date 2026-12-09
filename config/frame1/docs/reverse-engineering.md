@@ -1,6 +1,6 @@
 # Reverse-engineering notes (stock firmware)
 
-The Frame1 Light has no published schematic. Everything in [hardware.md](hardware.md) that isn't
+The Frame1 has no published schematic. Everything in [hardware.md](hardware.md) that isn't
 from multimeter tracing came from reading the **setup code** of the stock firmware
 `Frame1_v2.1b3.hex` (official download from https://frame1.gg/pages/downloads). No stock code is
 used in HayBox; the firmware was only read to learn how the board is wired. Don't commit the stock

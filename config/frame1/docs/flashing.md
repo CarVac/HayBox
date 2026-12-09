@@ -1,4 +1,4 @@
-# Flashing the Frame1 Light
+# Flashing the Frame1
 
 ## The easy way: the web configurator
 
@@ -16,8 +16,8 @@ The rest of this page is for doing it by hand.
 
 | Range | Contents | Build env |
 |---|---|---|
-| `0x08000000`–`0x0801FFFF` (128 KB) | Boot stub (< 1 KB), or the factory Frame1 bootloader | `frame1_light_bootloader` |
-| `0x08020000`–`0x08077FFF` | HayBox | `frame1_light` |
+| `0x08000000`–`0x0801FFFF` (128 KB) | Boot stub (< 1 KB), or the factory Frame1 bootloader | `frame1_bootloader` |
+| `0x08020000`–`0x08077FFF` | HayBox | `frame1` |
 | `0x08078000`–`0x0807FFFF` (32 KB) | Saved configuration | |
 
 The **boot stub** (`bootloader/boot.c`) is written once and never by updates. On every reset it
@@ -27,8 +27,8 @@ interrupted update just leaves the controller in DFU, ready to retry. It sits wh
 Frame1 bootloader did, so the same app image runs behind either.
 
 ```
-python -m platformio run -e frame1_light -e frame1_light_bootloader
-# -> .pio/build/frame1_light/firmware.hex, .pio/build/frame1_light_bootloader/firmware.hex
+python -m platformio run -e frame1 -e frame1_bootloader
+# -> .pio/build/frame1/firmware.hex, .pio/build/frame1_bootloader/firmware.hex
 ```
 
 Always flash the `.hex`, not the `.bin`: the `.hex` carries its load address.
@@ -41,7 +41,8 @@ Any of these, then check with `STM32_Programmer_CLI -l usb` (or Device Manager s
 1. **HayBox with the boot stub:** hold **Start** while plugging in (handled by the boot stub, so it
    works even if the app is broken), or "Restart into update mode" in the web configurator.
 2. **Original Frame1 firmware, or HayBox behind the factory Frame1 bootloader:** hold **Up** while
-   plugging in.
+   plugging in. On newer controllers this is the ROM bootloader ("STM32 BOOTLOADER"); on 2024
+   controllers it's a DFU bootloader in flash, "STM32 DownLoad Firmware Update" (see below).
 3. **Recovery (always works):** short **BOOT0 (pin 94) to VDD (pin 100)** while plugging in, then
    remove the short. Pin 1 is at the *small* dot; pins 76–100 run along the top edge and pin 100
    is the corner pin next to pin 1. **Pin 99, right next to pin 100, is ground: shorting 99–100
@@ -57,7 +58,7 @@ STM32CubeProgrammer from ST.
 
 ```
 STM32_Programmer_CLI -c port=USB1 -e [64 127]                 # erase 128 KB at 0x08020000
-STM32_Programmer_CLI -c port=USB1 -d frame1_light.hex -v      # program and verify
+STM32_Programmer_CLI -c port=USB1 -d frame1.hex -v      # program and verify
 STM32_Programmer_CLI -c port=USB1 -g 0x08000000               # start it (or just replug)
 ```
 
@@ -66,7 +67,7 @@ stub): do the update above, then add the boot stub:
 
 ```
 STM32_Programmer_CLI -c port=USB1 -e [0 0]
-STM32_Programmer_CLI -c port=USB1 -d frame1_light_bootloader.hex -v
+STM32_Programmer_CLI -c port=USB1 -d frame1_bootloader.hex -v
 ```
 
 **First install over the original Frame1 firmware:** just the update. The factory Frame1
@@ -91,6 +92,15 @@ instead of the boot stub. Hold **Up** on plug-in enters DFU through it. Holding 
 works, through the app: it sets a flag in CCM RAM and resets, the factory bootloader starts the
 app again, and the app enters DFU (assuming the factory bootloader leaves CCM RAM alone, which
 held for the Build 23 version of this port). If the app is broken, use Up.
+
+There are at least two factory bootloaders. On newer controllers, Up enters the chip's ROM
+bootloader ("STM32 BOOTLOADER"). On 2024 controllers the factory bootloader serves DFU itself and
+enumerates as **"STM32 DownLoad Firmware Update"** (the product string of ST's DFU example), with
+the same `0483:df11` IDs. Its memory map covers `0x08000000`–`0x0807FFFF` but not in the chip's
+2 KB pages, so tools that trust the map may erase the wrong amount. The web updater erases page
+by page regardless, doesn't read the bootloader area there, and restarts through the factory
+bootloader. The Frame1 updater uses `STM32_Programmer_CLI -c port=USB1 -q -d <file>.hex` against
+either.
 
 ## Going back to stock
 
