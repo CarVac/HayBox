@@ -7,7 +7,7 @@ import { DfuseDevice, parseMemoryMap } from "../js/dfu.js";
 import { imagesFromFile, parseHex, stripDfuSuffix, update } from "../js/firmware.js";
 import { LAYOUTS } from "../js/layouts.js";
 
-const target = LAYOUTS.frame1_light.firmware;
+const target = LAYOUTS.frame1.firmware;
 const FLASH = 0x08000000;
 const SIZE = 512 * 1024;
 const PAGE = 2048;

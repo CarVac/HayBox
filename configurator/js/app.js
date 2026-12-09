@@ -255,7 +255,7 @@ async function main() {
         onBack: leaveUpdater,
         onRebootToBootloader: rebootToBootloaderForUpdate,
     });
-    const frame1 = manifest?.devices?.frame1_light;
+    const frame1 = manifest?.devices?.frame1;
     $("welcome-version").textContent = frame1
         ? `Bundled: HayBox ${manifest.version}${manifest.commit ? ` (build ${manifest.commit}, ${manifest.built})` : ""}`
         : "No firmware is bundled with this copy of the page; you can pick a file.";

@@ -1,7 +1,7 @@
 """Copies built firmware into configurator/firmware/ with a manifest, so the web updater can
 offer it. Run from the repo root after building, e.g.
 
-    pio run -e frame1_light -e frame1_light_bootloader
+    pio run -e frame1 -e frame1_bootloader
     python configurator/tools/bundle_firmware.py
 
 Controllers whose build output is missing are skipped (the page then only offers "use a file").
@@ -20,7 +20,7 @@ OUT = os.path.join(ROOT, "configurator", "firmware")
 
 # id (matches LAYOUTS in js/layouts.js) -> PlatformIO envs for the app and the boot stub.
 DEVICES = {
-    "frame1_light": {"name": "Frame1 Light", "app": "frame1_light", "boot": "frame1_light_bootloader"},
+    "frame1": {"name": "Frame1", "app": "frame1", "boot": "frame1_bootloader"},
 }
 
 

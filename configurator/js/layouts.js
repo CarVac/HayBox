@@ -27,13 +27,13 @@ const BACKENDS_ALL = [
 
 // Keyed by DeviceInfo.device_name (the firmware's PlatformIO environment name).
 export const LAYOUTS = {
-    frame1_light: {
-        name: "Frame1 Light",
+    frame1: {
+        name: "Frame1",
         buttons: STANDARD_20,
         backends: ["COMMS_BACKEND_DINPUT", "COMMS_BACKEND_GAMECUBE", "COMMS_BACKEND_CONFIGURATOR"],
         rgb: false,
-        // Firmware updates through the STM32 ROM DFU bootloader (js/firmware.js). Flash layout
-        // from config/frame1_light/env.ini.
+        // Firmware updates over DFU: the STM32 ROM bootloader, or the factory bootloader on 2024
+        // units (js/firmware.js). Flash layout from config/frame1/env.ini.
         firmware: {
             method: "stm32-dfu",
             flashStart: 0x08000000,
@@ -55,7 +55,7 @@ export const LAYOUTS = {
 
 export function layoutFor(deviceName) {
     if (LAYOUTS[deviceName]) return deviceName;
-    if (deviceName && deviceName.startsWith("frame1_light")) return "frame1_light";
+    if (deviceName && deviceName.startsWith("frame1")) return "frame1"; // incl. "frame1_light" (older builds)
     return "generic";
 }
 

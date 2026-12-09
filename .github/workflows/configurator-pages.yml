@@ -44,9 +44,9 @@ jobs:
           python-version: '3.10'
       - name: Build firmware for the updater
         run: |
-          if [ -f config/frame1_light/env.ini ]; then
+          if [ -f config/frame1/env.ini ]; then
             pip install --upgrade platformio
-            pio run -e frame1_light -e frame1_light_bootloader
+            pio run -e frame1 -e frame1_bootloader
           fi
           python configurator/tools/bundle_firmware.py
       - uses: actions/configure-pages@v5

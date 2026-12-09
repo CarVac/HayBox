@@ -1,13 +1,13 @@
 // Firmware updates over the STM32 ROM DFU bootloader for controllers laid out as
 //   [boot stub or factory bootloader][HayBox app][saved config]
-// (see config/frame1_light/env.ini). Updates rewrite the app only, in an order that leaves the
+// (see config/frame1/env.ini). Updates rewrite the app only, in an order that leaves the
 // boot stub able to fall back to DFU if anything is interrupted. The boot stub itself is written
 // only when it's missing (an old standalone HayBox image, or blank flash).
 
 import { DfuseError } from "./dfu.js";
 
 const BOOT_MAGIC = "HAYBOX-BOOT";
-const BOOT_INFO_OFFSET = 0x40; // see g_boot_info in config/frame1_light/bootloader/boot.c
+const BOOT_INFO_OFFSET = 0x40; // see g_boot_info in config/frame1/bootloader/boot.c
 
 // ---- images ------------------------------------------------------------------------------------
 

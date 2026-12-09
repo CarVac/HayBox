@@ -12,7 +12,7 @@
 <div class="workspace page"><nav id="nav" class="sidebar"></nav><main id="main" class="content"></main></div>
 <div id="editor" hidden></div>
 <script type="module">
-// Renders both editors from a fixture config (read from a Frame1 Light), makes edits through the
+// Renders both editors from a fixture config (read from a Frame1), makes edits through the
 // DOM the way a user would, and checks the re-encoded config. Used by the headless-browser check
 // in configurator/README.md.
 import { ConfigEditor } from "../js/editor.js";
@@ -39,7 +39,7 @@ try {
     const config = fresh();
     let changes = 0;
     const ui = new VisualEditor({ main: document.getElementById("main"), nav: document.getElementById("nav"), schema, onChange: () => changes++ });
-    ui.setLayout("frame1_light");
+    ui.setLayout("frame1");
     ui.load(config);
     const tabs = document.querySelectorAll(".tab:not(.add)").length;
     const pads = document.querySelectorAll("#main .diagram .pad").length;

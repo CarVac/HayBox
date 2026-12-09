@@ -1,11 +1,11 @@
-# HayBox web configurator (Frame1 Light)
+# HayBox web configurator (Frame1)
 
 A static web page for reading and changing the configuration of a controller running HayBox
 (`configurator` branch firmware). It talks to the controller over USB serial with the Web Serial
 API, so it needs **desktop Chrome or Edge**. Everything runs in the browser; nothing is uploaded.
 
-The page is presented as the *HayBox Frame1 Light Configurator*: firmware install and updates are
-Frame1 Light specific, while the settings editor works with any `configurator`-branch HayBox
+The page is presented as the *HayBox Frame1 Configurator*: firmware install and updates are
+Frame1 specific (Light and Heavy), while the settings editor works with any `configurator`-branch HayBox
 controller (other layouts are in `js/layouts.js`).
 
 Hosted with GitHub Pages by `.github/workflows/configurator-pages.yml` (enable it once under
@@ -18,7 +18,7 @@ python -m http.server 8000      # then open http://localhost:8000
 ```
 
 To try the updater locally, build and bundle the firmware first (from the repo root):
-`pio run -e frame1_light -e frame1_light_bootloader && python configurator/tools/bundle_firmware.py`.
+`pio run -e frame1 -e frame1_bootloader && python configurator/tools/bundle_firmware.py`.
 
 ## Using it
 
@@ -35,15 +35,19 @@ readable and diffable).
 **Update firmware** (landing page, the sidebar when connected, or More) and **Switch to HayBox**
 (for controllers on their original firmware) flash the controller from the browser, over WebUSB,
 through the STM32 ROM DFU bootloader. Supported for controllers with a `firmware` entry in
-`js/layouts.js` (currently the Frame1 Light; RP2040 controllers update by UF2 drag-and-drop).
+`js/layouts.js` (currently the Frame1; RP2040 controllers update by UF2 drag-and-drop).
 
 * The page offers the firmware bundled with it (`firmware/`, built by the Pages workflow) or a
   `.hex`/`.bin` the user picks. Files are checked against the controller's flash layout; anything
   that would write outside the app or boot area, or an old image for `0x08000000`, is refused.
 * It only rewrites the app (erasing its first page first and writing it last), keeps the saved
   config, installs the boot stub only where none is present, and never touches a factory
-  bootloader. See `config/frame1_light/docs/firmware.md` for why that makes interrupted updates
+  bootloader. See `config/frame1/docs/firmware.md` for why that makes interrupted updates
   safe.
+* On 2024 Frame1s, holding Up enters a DFU bootloader in flash ("STM32 DownLoad Firmware
+  Update", ST's DFU example) instead of the ROM. Its memory map doesn't use the chip's 2 KB pages,
+  so erases always go by 2 KB pages, the boot area isn't read there, and leaving DFU restarts
+  through that bootloader.
 * Windows needs the WinUSB driver for the ROM bootloader; the page explains how to get it (Zadig)
   if the device doesn't show up.
 
@@ -56,7 +60,7 @@ through the STM32 ROM DFU bootloader. Supported for controllers with a `firmware
   keyboard layouts, custom modes, lighting (only shown for controllers with LEDs), and *All
   settings*, which shows every config field straight from the schema.
 * **Controller layout** picks which buttons the diagram shows. It's set automatically from the
-  device name the firmware reports (`frame1_light` → Frame1 Light, anything else → the generic
+  device name the firmware reports (`frame1`, or `frame1_light` from older builds → Frame1, anything else → the generic
   B0XX-style layout); buttons the config uses that aren't on the layout are listed under it.
 
 ### Melee mode and the ruleset
@@ -104,6 +108,6 @@ node --test configurator/test/dfu.test.mjs           # flasher vs a simulated ST
 node configurator/test/device.test.mjs COM3          # against a real controller; needs `npm install serialport`
 ```
 
-`test/render.html` loads `test/fixtures/frame1-default.json` (a config read from a Frame1 Light)
+`test/render.html` loads `test/fixtures/frame1-default.json` (a config read from a Frame1)
 into both editors, remaps a button and resets it through the diagram and picker, renders every
 view and re-encodes the result; open it from a local server and check it reports `RENDER_OK`.
