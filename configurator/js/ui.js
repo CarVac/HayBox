@@ -9,6 +9,9 @@ import {
     PICKER_ORDER, STICK_DIRECTION_NAMES, buttonPosition, positionName,
 } from "./layouts.js";
 
+// Connections that make the controller a USB gamepad (candidates for the PC default).
+const USB_GAMEPAD_BACKENDS = ["COMMS_BACKEND_XINPUT", "COMMS_BACKEND_DINPUT", "COMMS_BACKEND_NINTENDO_SWITCH"];
+
 // Diagram extent in button-widths, including a margin around the buttons (see style.css .diagram).
 const DIAGRAM_MARGIN = 0.3;
 const DIAGRAM_W = 14 + 2 * DIAGRAM_MARGIN;
@@ -608,6 +611,9 @@ export class VisualEditor {
                     refSelect("default_usb_backend_config", "(not set)"), "."),
                 el("li", {}, "If that doesn't find one, it uses ", refSelect("default_backend_config", "(not set)"), "."),
             ),
+            !cfg.default_usb_backend_config && !cfg.default_backend_config
+                ? el("p", { class: "notice error" }, "No connection is picked for a PC, so plugging into USB starts this configurator instead of a gamepad. Pick one above.")
+                : null,
             el("p", { class: "hint" }, "The mode it starts in is picked per connection, here or in each game mode's tab."));
 
         const list = el("div", { class: "card" }, el("h3", {}, "Connections"));
@@ -667,6 +673,12 @@ export class VisualEditor {
         for (const key of ["default_backend_config", "default_usb_backend_config"]) {
             if (cfg[key] === index + 1) cfg[key] = 0;
             else if (cfg[key] > index + 1) cfg[key]--;
+        }
+        // Removing the PC default would leave USB with nothing to start (the firmware then falls
+        // back to the configurator): move it to the first remaining USB gamepad connection.
+        if (!cfg.default_usb_backend_config) {
+            const usb = cfg.communication_backend_configs.findIndex((b) => USB_GAMEPAD_BACKENDS.includes(this.name("CommunicationBackendId", b.backend_id)));
+            if (usb >= 0) cfg.default_usb_backend_config = usb + 1;
         }
         this.changed();
         this.render();
