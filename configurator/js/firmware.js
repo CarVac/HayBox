@@ -156,6 +156,13 @@ export function checkChip(dfu, target) {
 // log(text) for the transcript. Returns what was done.
 export async function update(dfu, target, images, { report = () => {}, log = () => {} } = {}) {
     checkChip(dfu, target);
+    // The DFU bootloader in flash on 2024 Frame1s ("STM32 DownLoad Firmware Update") took an
+    // erase and then failed for a tester, leaving no app. Until its behaviour is understood,
+    // refuse before touching anything.
+    if (dfu.isRom === false) {
+        throw new DfuseError(`This controller's update mode is the Frame1 bootloader found on 2024 controllers ("${dfu.productName}"), ` +
+            "which this page can't update safely yet. Nothing was changed: unplug it and it starts its current firmware as before.");
+    }
     const { app } = images;
     if (app.length > target.appEnd - target.appStart) throw new Error("The app is too big for this controller.");
 

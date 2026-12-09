@@ -96,7 +96,8 @@ export class Updater {
             el("h3", {}, "Update"),
             el("p", {}, "Click the button and pick ", el("b", {}, "STM32 BOOTLOADER"), " (it may also be called ",
                 el("i", {}, "DFU in FS Mode"), ") from the list.",
-                this.migrate ? [" On some controllers from 2024 it's called ", el("b", {}, "STM32 DownLoad Firmware Update"), " instead."] : ""),
+                this.migrate ? [" If it's called ", el("b", {}, "STM32 DownLoad Firmware Update"),
+                    " instead (some controllers from 2024), this page can't switch it yet; leave it on the original firmware for now."] : ""),
             el("button", { class: "primary", disabled: !hasWebUsb || this.busy || (!this.file && !this.bundled(this.layoutId)), onclick: () => this.run() },
                 "Select controller and update"),
             hasWebUsb ? null : el("p", { class: "notice error" }, "This browser can't update firmware. Use desktop Chrome or Edge."),
@@ -162,7 +163,11 @@ export class Updater {
         }
         return el("div", { class: "notice error" },
             el("p", {}, el("b", {}, "The update didn't finish: "), this.error),
-            el("p", {}, "Nothing is lost: the controller stays in update mode (or goes back to it when plugged into USB), so you can just try again."));
+            this.touched
+                ? el("p", {}, "To get back to update mode, unplug the controller and hold ", el("b", {}, LAYOUTS[this.layoutId].firmware.updateButton),
+                    " while plugging it into USB (", el("b", {}, LAYOUTS[this.layoutId].firmware.factoryUpdateButton),
+                    " if it was still on the original Frame1 firmware), then try again. It won't work as a controller until an update finishes.")
+                : null);
     }
 
     async pickFile(file) {
@@ -205,6 +210,7 @@ export class Updater {
         this.busy = true;
         this.state = "running";
         this.stage = "Connecting";
+        this.touched = false;
         this.render();
         let lastRender = 0;
         try {
@@ -213,6 +219,7 @@ export class Updater {
             this.log(`Update mode: ${dfu.label}, ${dfu.memory.name}`);
             this.result = await update(dfu, target, images, {
                 report: (stage, done, total) => {
+                    if (stage === "Erasing") this.touched = true;
                     this.stage = stage;
                     this.fraction = total ? done / total : 0;
                     if (performance.now() - lastRender > 100 || done === total) {

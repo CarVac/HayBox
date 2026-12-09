@@ -248,7 +248,15 @@ test("factory Frame1 bootloader is never touched", async () => {
     assert.deepEqual(mock.flash.subarray(0x20000, 0x20000 + app.length), app);
 });
 
-test("2024 Frame1 factory bootloader serving DFU: odd memory map, 1 KB transfers, never read or touched", async () => {
+test("2024 Frame1 factory bootloader serving DFU: refused before anything is erased", async () => {
+    const mock = new MockStm32Dfu((f) => f.fill(0, 0x20000, 0x20000 + 90000), FACTORY);
+    await assert.rejects(run(mock, { app: fakeApp(), boot: fakeBoot() }), /can't update safely yet/);
+    assert.equal(mock.erased.length, 0);
+    assert.equal(mock.log.length, 0);
+});
+
+// The update path behind that bootloader, kept for when it's re-enabled.
+test.skip("2024 Frame1 factory bootloader serving DFU: odd memory map, 1 KB transfers, never read or touched", async () => {
     const app = fakeApp();
     const factory = new Uint8Array(40000).map((_, i) => (i * 13) & 0xff);
     const mock = new MockStm32Dfu((f) => { f.set(factory, 0); f.fill(0, 0x20000, 0x20000 + 90000); withConfig(f); }, FACTORY);
