@@ -1,4 +1,4 @@
-/* Frame1 Light boot stub: a permanent first stage at 0x08000000 that is never rewritten by
+/* Frame1 boot stub: a permanent first stage at 0x08000000 that is never rewritten by
  * firmware updates. It decides between the HayBox app at 0x08020000 and the STM32 ROM DFU
  * bootloader:
  *

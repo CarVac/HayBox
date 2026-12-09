@@ -24,7 +24,7 @@ from unicorn.arm_const import (UC_ARM_REG_LR, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_A
 
 from emu import Sim, firmware_sim, US
 
-BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".pio", "build", "frame1_light")
+BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".pio", "build", "frame1")
 
 # Button enum values (HayBox-proto) for the Frame1 layout.
 BTN = dict(right=1, down=2, left=3, l=4, b=17, x=18, z=19, up=20, r=21, y=22, ls=23, ms=24,

@@ -1,4 +1,4 @@
-/* Frame1 Light boot stub (boot.c). Lives in the first flash pages; the region up to 0x08020000
+/* Frame1 boot stub (boot.c). Lives in the first flash pages; the region up to 0x08020000
  * is reserved for it (the factory Frame1 bootloader used the same 128 KB). */
 MEMORY
 {

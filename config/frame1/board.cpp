@@ -1,4 +1,4 @@
-/* Board hooks for the Frame1 Light (see board.hpp in HAL/stm32f3). */
+/* Board hooks for the Frame1 (see board.hpp in HAL/stm32f3). */
 
 #include "frame1_board.hpp"
 #include "gpio.hpp"

@@ -3,8 +3,8 @@
 
 #include "board.hpp"
 
-/* Frame1 Light V2 (FRA-95-500011-000, LIGHT REV R10) board wiring. See docs/hardware.md for how
- * each of these was determined.
+/* Frame1 board wiring, traced on a Light V2 (FRA-95-500011-000, LIGHT REV R10); the Heavy is the
+ * same apart from the switch polarity. See docs/hardware.md for how each of these was determined.
  *
  * The joybus data line shares a USB-C data line with the USB PHY through an analog switch:
  *   console position (power-on default): PC9 = 1, PC11 = 0

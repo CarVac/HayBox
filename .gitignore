@@ -4,4 +4,4 @@
 .vscode/launch.json
 .vscode/ipch
 __pycache__/
-config/frame1_light/emu/config_pb2.py
+config/frame1/emu/config_pb2.py

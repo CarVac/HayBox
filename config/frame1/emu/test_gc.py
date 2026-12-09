@@ -5,7 +5,7 @@ import sys
 
 from emu import Console, firmware_sim, US
 
-BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".pio", "build", "frame1_light")
+BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".pio", "build", "frame1")
 POLL = bytes([0x40, 0x03, 0x00])
 
 bit_us = float(sys.argv[1]) if len(sys.argv) > 1 else 5.0

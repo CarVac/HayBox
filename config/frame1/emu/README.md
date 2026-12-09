@@ -3,7 +3,7 @@
 Runs the compiled Frame1 firmware on the Unicorn CPU emulator with simulated STM32F303
 peripherals and a GameCube console on PD3. It loads the app at `0x08020000` and the boot stub
 at `0x08000000` and boots through the stub, like the hardware. Build both first
-(`pio run -e frame1_light -e frame1_light_bootloader`), then:
+(`pio run -e frame1 -e frame1_bootloader`), then:
 
 ```
 pip install unicorn
@@ -18,7 +18,7 @@ python test_ruleset.py                                          # Melee targets 
 bindings for the config proto:
 
 ```
-python -m grpc_tools.protoc -I ../../../.pio/libdeps/frame1_light/HayBox-proto --python_out=. config.proto
+python -m grpc_tools.protoc -I ../../../.pio/libdeps/frame1/HayBox-proto --python_out=. config.proto
 ```
 
 Expected: every console command answered, no collisions.

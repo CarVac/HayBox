@@ -1,9 +1,9 @@
-# HayBox for the Frame1 Light
+# HayBox for the Frame1
 
-HayBox (CarVac's ruleset-compliant build) for the **Frame1 Light V2** controller
-(STM32F303VET6). The Frame1's own firmware is closed source and no longer maintained; this
-replaces it with open-source firmware that follows the current
-[controller ruleset](https://github.com/CarVac/MeleeConchRuleset/blob/main/ruleset.md).
+HayBox (CarVac's ruleset-compliant build) for the **Frame1** controllers, Light and Heavy
+(STM32F303VET6; same board wiring, same firmware image). The Frame1's own firmware is closed
+source and no longer maintained; this replaces it with open-source firmware that follows the
+current [controller ruleset](https://github.com/CarVac/MeleeConchRuleset/blob/main/ruleset.md).
 
 * Platform code: `HAL/stm32f3` (generic STM32F303, bare metal)
 * Frame1-specific code, docs and tests: this folder
@@ -16,12 +16,12 @@ original Frame1 firmware. Settings are kept.
 
 By hand:
 
-1. Build: `python -m platformio run -e frame1_light -e frame1_light_bootloader`
+1. Build: `python -m platformio run -e frame1 -e frame1_bootloader`
 2. Enter DFU: hold **Start** while plugging in (**Up** on the original Frame1 firmware).
 3. Flash the app:
    ```
    STM32_Programmer_CLI -c port=USB1 -e [64 127]
-   STM32_Programmer_CLI -c port=USB1 -d .pio/build/frame1_light/firmware.hex -v
+   STM32_Programmer_CLI -c port=USB1 -d .pio/build/frame1/firmware.hex -v
    ```
    Coming from a HayBox build linked at `0x08000000` (before the boot stub), also install the boot
    stub once; see [flashing](docs/flashing.md).
@@ -66,5 +66,6 @@ at 2 kHz, the same as the RP2040 build.
 | Buttons (all 20), USB DInput, GameCube via adapter (Dolphin), Start-hold DFU | Verified on hardware |
 | Configurator protocol, config saved across reboots | Verified on hardware and in the emulator |
 | Boot stub, web firmware update (incl. first install over an old `0x08000000` build) | Verified on hardware (Chrome, Windows) and in the emulator |
-| Switching from the original firmware (behind the factory bootloader) | Same update path; not yet tried on a controller with the factory bootloader |
+| Frame1 Heavy | Works (reported by a Heavy owner); developed on a Light |
+| Switching from the original firmware (behind the factory bootloader) | Same update path; not yet tried on a controller with the factory bootloader. 2024 units enter update mode through a DFU bootloader of their own ("STM32 DownLoad Firmware Update"), which the web updater handles separately |
 | XInput, Switch, N64 backends | Not implemented |

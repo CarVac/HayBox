@@ -35,7 +35,7 @@ static inline uint32_t cycles(void) {
     return *(volatile uint32_t *)0xE0001004; /* DWT->CYCCNT */
 }
 
-/* Board-specific hooks, implemented by the device config (e.g. config/frame1_light/board.cpp). */
+/* Board-specific hooks, implemented by the device config (e.g. config/frame1/board.cpp). */
 
 /* Puts every board-specific pin in its power-on state. */
 void board_gpio_init(void);

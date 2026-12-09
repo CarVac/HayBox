@@ -4,7 +4,7 @@ USB serial port, save a modified config to (emulated) flash, reboot, and read it
 The firmware's usb_* serial functions are replaced by Python stubs; everything above them
 (ConfiguratorBackend, COBS framing, nanopb, Persistence, flash driver) is the real compiled code.
 Needs: pip install unicorn cobs protobuf grpcio-tools, then
-    python -m grpc_tools.protoc -I ../../../.pio/libdeps/frame1_light/HayBox-proto --python_out=. config.proto
+    python -m grpc_tools.protoc -I ../../../.pio/libdeps/frame1/HayBox-proto --python_out=. config.proto
 """
 
 import os
@@ -16,7 +16,7 @@ from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1
 import config_pb2 as pb
 from emu import Sim, firmware_sim, US
 
-BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".pio", "build", "frame1_light")
+BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".pio", "build", "frame1")
 C_DOWN = (1, 0)  # PB0
 CONFIG_BASE = 0x08078000
 
@@ -92,7 +92,7 @@ info = pb.DeviceInfo()
 ok = len(r) == 1 and r[0][0] == pb.CMD_SET_DEVICE_INFO
 if ok:
     info.ParseFromString(r[0][1:])
-check(ok and info.device_name == "frame1_light",
+check(ok and info.device_name == "frame1",
       f"GET_DEVICE_INFO -> {info.firmware_name} {info.firmware_version} '{info.device_name}'")
 
 # Read config

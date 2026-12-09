@@ -427,12 +427,12 @@ APP_BASE = 0x08020000
 
 
 def firmware_sim(with_bootloader=True, **kw):
-    """The Frame1 layout: HayBox (frame1_light) at 0x08020000, started through the boot stub
-    (frame1_light_bootloader) at 0x08000000 like on hardware. with_bootloader=False starts the
+    """The Frame1 layout: HayBox (frame1) at 0x08020000, started through the boot stub
+    (frame1_bootloader) at 0x08000000 like on hardware. with_bootloader=False starts the
     app directly, as behind the factory Frame1 bootloader."""
-    app = os.path.join(BUILD_ROOT, "frame1_light")
+    app = os.path.join(BUILD_ROOT, "frame1")
     sim = Sim(os.path.join(app, "firmware.elf"), os.path.join(app, "firmware.bin"), APP_BASE, **kw)
     if with_bootloader:
-        boot = os.path.join(BUILD_ROOT, "frame1_light_bootloader")
+        boot = os.path.join(BUILD_ROOT, "frame1_bootloader")
         sim.load_image(os.path.join(boot, "firmware.elf"), os.path.join(boot, "firmware.bin"), 0x08000000, boot=True)
     return sim

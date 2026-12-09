@@ -16,8 +16,9 @@
 
 #include <config.pb.h>
 
-/* Frame1 Light V2 (STM32F303VET6). Button pins were traced with a multimeter and match the stock
- * firmware's button scan. The board has no Select/Home buttons. */
+/* Frame1 Light and Heavy (STM32F303VET6). Button pins were traced with a multimeter on a Light V2
+ * and match the stock firmware's button scan; the Heavy uses the same pins (its optical switches
+ * are active high, see the polarity straps in frame1_board.hpp). No Select/Home buttons. */
 
 Config config = default_config;
 

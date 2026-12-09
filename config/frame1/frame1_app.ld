@@ -1,4 +1,4 @@
-/* Frame1 Light app: the boot stub (bootloader/) or the factory Frame1 bootloader occupies
+/* Frame1 app: the boot stub (bootloader/) or the factory Frame1 bootloader occupies
  * 0x08000000-0x0801FFFF and jumps to 0x08020000, where the official Frame1 images are linked
  * too. Updates rewrite only this region. */
 MEMORY

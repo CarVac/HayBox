@@ -2,7 +2,7 @@
 import os
 import sys
 from emu import Sim, firmware_sim, US
-BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".pio", "build", "frame1_light")
+BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".pio", "build", "frame1")
 pressed = {(4, 13)} if "x" in sys.argv[1:] else set()  # PE13 = X -> GCC adapter mode
 sim = firmware_sim(usb_host=True, pressed=pressed)
 sim.time_warp = True  # TIM2 reads jump ahead so delay(1000) doesn't take minutes to emulate

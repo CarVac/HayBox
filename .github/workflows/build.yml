@@ -23,9 +23,9 @@ jobs:
             bin_ext: uf2
           - env: ranadigital
             bin_ext: uf2
-          - env: frame1_light
+          - env: frame1
             bin_ext: hex
-          - env: frame1_light_bootloader
+          - env: frame1_bootloader
             bin_ext: hex
 #          - env: arduino_uno
 #            bin_ext: hex
