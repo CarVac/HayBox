@@ -29,7 +29,7 @@ export function parseMemoryMap(text) {
         segments.push({ start: addr, end: addr + count * size, pageSize: size, readable: !!(mode & 1), erasable: !!(mode & 2), writable: !!(mode & 4) });
         addr += count * size;
     }
-    return { name: m[1].trim(), start: segments[0]?.start, end: addr, segments };
+    return { name: m[1].trim(), text: text.trim(), start: segments[0]?.start, end: addr, segments };
 }
 
 export class DfuseError extends Error {}
@@ -73,6 +73,12 @@ export class DfuseDevice {
         await dev.claimInterface(this.interfaceNumber);
         await dev.selectAlternateInterface(this.interfaceNumber, this.alternateSetting);
         this.transferSize = (await this.readTransferSize()) ?? 2048;
+        // The chip's own ROM bootloader ("STM32  BOOTLOADER"), or DFU firmware in flash such as
+        // the bootloader on 2024 Frame1s ("STM32 DownLoad Firmware Update", ST's DFU example),
+        // which describes the flash its own way.
+        this.productName = this.dev.productName || (await this.readProductName());
+        this.isRom = this.productName ? /BOOTLOADER/i.test(this.productName)
+            : this.memory.segments.length === 1 && this.memory.segments[0].pageSize === 2048;
         // Start from a clean state whatever the last session left behind.
         const st = await this.getStatus();
         if (st.state === STATE.dfuERROR) await this.clearStatus();
@@ -102,17 +108,30 @@ export class DfuseDevice {
         return out;
     }
 
+    async readProductName() {
+        try {
+            const iProduct = (await this.getDescriptor(1, 0, 18))[15];
+            return iProduct ? await this.readString(iProduct) : "";
+        } catch {
+            return "";
+        }
+    }
+
+    async readString(index) {
+        const langs = await this.getDescriptor(3, 0, 255);
+        const langId = langs.length >= 4 ? langs[2] | (langs[3] << 8) : 0x0409;
+        const s = await this.getDescriptor(3, index, 255, langId);
+        let str = "";
+        for (let i = 2; i + 1 < s.length; i += 2) str += String.fromCharCode(s[i] | (s[i + 1] << 8));
+        return str;
+    }
+
     // "interface:alternate" -> interface name, from the interface and string descriptors.
     async readInterfaceNames() {
         const names = new Map();
-        const langs = await this.getDescriptor(3, 0, 255);
-        const langId = langs.length >= 4 ? langs[2] | (langs[3] << 8) : 0x0409;
         for (const desc of await this.configDescriptors()) {
             if (desc[1] !== 4 || desc.length < 9 || !desc[8]) continue; // interface with iInterface
-            const s = await this.getDescriptor(3, desc[8], 255, langId);
-            let name = "";
-            for (let i = 2; i + 1 < s.length; i += 2) name += String.fromCharCode(s[i] | (s[i + 1] << 8));
-            names.set(`${desc[2]}:${desc[3]}`, name);
+            names.set(`${desc[2]}:${desc[3]}`, await this.readString(desc[8]));
         }
         return names;
     }
@@ -190,15 +209,17 @@ export class DfuseDevice {
         return this.memory.segments.find((s) => address >= s.start && address < s.end);
     }
 
-    // Erase every page overlapping [start, start + length).
-    async erase(start, length, onProgress) {
+    // Erase every page overlapping [start, start + length). `pageSize` overrides the page size
+    // from the memory map, for bootloaders whose map doesn't match the chip's real pages.
+    async erase(start, length, onProgress, pageSize) {
         const pages = [];
         for (let a = start; a < start + length;) {
             const seg = this.segmentAt(a);
             if (!seg || !seg.erasable) throw new DfuseError(`Address 0x${a.toString(16)} isn't erasable`);
-            const page = a - ((a - seg.start) % seg.pageSize);
+            const size = pageSize ?? seg.pageSize;
+            const page = a - ((a - seg.start) % size);
             pages.push(page);
-            a = page + seg.pageSize;
+            a = page + size;
         }
         for (let i = 0; i < pages.length; i++) {
             await this.erasePage(pages[i]);

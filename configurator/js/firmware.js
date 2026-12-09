@@ -121,6 +121,9 @@ function concatAt(existing, base, run) {
 //   standalone an older HayBox image linked at 0x08000000 (no separate bootloader)
 //   factory    anything else: assumed to be the factory Frame1 bootloader, never touched
 export async function inspectBootArea(dfu, target, onProgress) {
+    // Update mode served by DFU firmware in flash rather than the chip's ROM: that firmware is
+    // the factory bootloader (2024 Frame1s). It may not let us read it, and needn't.
+    if (dfu.isRom === false) return { kind: "factory" };
     const head = await dfu.read(target.bootStart, 2048);
     const info = readBootInfo(head);
     if (info) return { kind: "stub", version: info.version };
@@ -134,11 +137,15 @@ export async function inspectBootArea(dfu, target, onProgress) {
     return { kind: "factory" };
 }
 
+// Flash where it should be, and the app area writable. Page sizes aren't checked: the 2024
+// Frame1 bootloader's memory map doesn't use the chip's 2 KB pages; erases always go page by
+// page (target.pageSize) anyway.
 export function checkChip(dfu, target) {
     const mem = dfu.memory;
-    const seg = mem && dfu.segmentAt(target.appStart);
-    if (!seg || mem.start !== target.flashStart || mem.end < target.appEnd || seg.pageSize !== target.pageSize) {
-        throw new DfuseError(`Unexpected chip: its flash is "${mem?.name}" ${mem ? `0x${mem.start.toString(16)}-0x${mem.end.toString(16)}` : ""}. ` +
+    const appSegs = mem ? mem.segments.filter((s) => s.start < target.appEnd && s.end > target.appStart) : [];
+    if (!mem || mem.start !== target.flashStart || mem.end < target.appEnd ||
+        !appSegs.every((s) => s.erasable && s.writable)) {
+        throw new DfuseError(`Unexpected chip or bootloader: its flash is "${mem?.text ?? "unknown"}". ` +
             "This firmware is for an STM32F303xE (512 KB flash).");
     }
 }
@@ -154,6 +161,7 @@ export async function update(dfu, target, images, { report = () => {}, log = () 
 
     report("Checking the controller", 0, 1);
     const boot = await inspectBootArea(dfu, target, (d, t) => report("Checking the controller", d, t));
+    log(`Update mode: ${dfu.isRom === false ? "factory bootloader" : "STM32 ROM bootloader"} ("${dfu.productName ?? ""}"), flash "${dfu.memory.text}"`);
     log(`Boot area: ${{ stub: `HayBox boot stub v${boot.version}`, blank: "empty", standalone: "older HayBox (no bootloader)", factory: "Frame1 bootloader" }[boot.kind]}`);
     const bootImage = images.boot;
     const bootInfo = bootImage && readBootInfo(bootImage);
@@ -167,7 +175,7 @@ export async function update(dfu, target, images, { report = () => {}, log = () 
     // falls back to DFU if this is interrupted. Write the first page (vector table) last.
     const page = target.pageSize;
     report("Erasing", 0, 1);
-    await dfu.erase(target.appStart, app.length, (d, t) => report("Erasing", d, t));
+    await dfu.erase(target.appStart, app.length, (d, t) => report("Erasing", d, t), page);
     if (app.length > page) {
         await dfu.write(target.appStart + page, app.subarray(page), (d, t) => report("Writing", d, app.length));
     }
@@ -182,15 +190,21 @@ export async function update(dfu, target, images, { report = () => {}, log = () 
     // are rewritten the old image still boots.
     if (writeBoot) {
         report("Installing the bootloader", 0, 1);
-        await dfu.erase(target.bootStart, bootImage.length);
+        await dfu.erase(target.bootStart, bootImage.length, undefined, page);
         await dfu.write(target.bootStart, bootImage);
         const back = await dfu.read(target.bootStart, bootImage.length);
         if (back.some((b, i) => b !== bootImage[i])) throw new Error("Bootloader verify failed. Don't unplug; try again.");
         log(`Boot stub v${bootInfo.version} installed`);
     }
 
+    // Restart through whatever is at the start of flash. A factory bootloader serving DFU
+    // resets on leave whatever the address; give it the app's, which it won't refuse.
     report("Restarting", 1, 1);
-    await dfu.leave(target.bootStart);
-    log("Restarting the controller");
+    try {
+        await dfu.leave(dfu.isRom === false ? target.appStart : target.bootStart);
+        log("Restarting the controller");
+    } catch (e) {
+        log(`Couldn't restart it (${e.message}); unplug it and plug it back in.`);
+    }
     return { boot, wroteBoot: !!writeBoot };
 }
