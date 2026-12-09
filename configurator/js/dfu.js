@@ -1,6 +1,7 @@
 // USB DFU 1.1 with ST's DfuSe extensions (set address, page erase, leave), over WebUSB. Talks to
-// the STM32 ROM bootloader (AN3156) and ST's DfuSe-style DFU firmware in flash. Works with any object implementing the WebUSB USBDevice
-// API, so it also runs under Node with the `usb` package's WebUSB, or a mock in the tests.
+// the STM32 ROM bootloader (AN3156) and ST's DfuSe-style DFU firmware in flash. Works with any
+// object implementing the WebUSB USBDevice API, so it also runs under Node with the `usb`
+// package's WebUSB, or a mock in the tests.
 
 const REQ = { DNLOAD: 1, UPLOAD: 2, GETSTATUS: 3, CLRSTATUS: 4, ABORT: 6 };
 export const STATE = {
@@ -226,12 +227,17 @@ export class DfuseDevice {
         }
     }
 
-    // Transfers go in chunks of at most 1 KB, each with its own address command and block 2, the
-    // way the official Frame1 updater talks to both the ROM and the 2024 DFU bootloader. That
-    // doesn't depend on the bootloader turning block numbers into addresses with the transfer
-    // size it reports.
+    // The ROM takes one address command, then numbered blocks: block n lands at address +
+    // (n - 2) * transferSize. DFU firmware in flash (the 2024 Frame1 bootloader) gets chunks of at
+    // most 1 KB, each with its own address command and block 2, the way the official Frame1
+    // updater talks to it: that doesn't depend on it turning block numbers into addresses with the
+    // transfer size it reports. Slower (an extra command per chunk), so the ROM keeps its way.
+    get perChunkAddress() {
+        return this.isRom === false;
+    }
+
     get chunkSize() {
-        return Math.min(this.transferSize, 1024);
+        return this.perChunkAddress ? Math.min(this.transferSize, 1024) : this.transferSize;
     }
 
     // Program already-erased flash. Data is padded with 0xFF to a multiple of 4 bytes.
@@ -239,9 +245,13 @@ export class DfuseDevice {
         const padded = new Uint8Array((bytes.length + 3) & ~3).fill(0xff);
         padded.set(bytes);
         const xfer = this.chunkSize;
-        for (let off = 0; off < padded.length; off += xfer) {
-            await this.setAddress(address + off);
-            await this.out(REQ.DNLOAD, 2, padded.subarray(off, off + xfer));
+        if (!this.perChunkAddress) await this.setAddress(address);
+        for (let off = 0, block = 2; off < padded.length; off += xfer, block++) {
+            if (this.perChunkAddress) {
+                await this.setAddress(address + off);
+                block = 2;
+            }
+            await this.out(REQ.DNLOAD, block, padded.subarray(off, off + xfer));
             await this.waitForDownload(`Write 0x${(address + off).toString(16)}`);
             onProgress?.(Math.min(off + xfer, padded.length), padded.length);
         }
@@ -252,15 +262,23 @@ export class DfuseDevice {
         const xfer = this.chunkSize;
         // UPLOAD needs dfuIDLE, and the ROM refuses DNLOAD (commands) until an upload is ended
         // with ABORT.
-        for (let off = 0; off < length; off += xfer) {
-            await this.setAddress(address + off);
+        if (!this.perChunkAddress) {
+            await this.setAddress(address);
             await this.abort();
-            try {
-                out.set(await this.in(REQ.UPLOAD, 2, Math.min(xfer, length - off)), off);
-            } finally {
-                await this.abort();
+        }
+        try {
+            for (let off = 0, block = 2; off < length; off += xfer, block++) {
+                if (this.perChunkAddress) {
+                    await this.setAddress(address + off);
+                    await this.abort();
+                    block = 2;
+                }
+                out.set(await this.in(REQ.UPLOAD, block, Math.min(xfer, length - off)), off);
+                if (this.perChunkAddress) await this.abort();
+                onProgress?.(Math.min(off + xfer, length), length);
             }
-            onProgress?.(Math.min(off + xfer, length), length);
+        } finally {
+            await this.abort();
         }
         return out;
     }

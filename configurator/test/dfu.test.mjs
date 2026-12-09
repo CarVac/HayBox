@@ -226,6 +226,8 @@ test("update behind the boot stub: app only, config kept, vector page erased fir
     assert.deepEqual(mock.log.find((e) => e[0] === "erase"), ["erase", 0x08020000]);
     assert.equal(mock.log.filter((e) => e[0] === "write").at(-1)[1], 0x08020000);
     assert.equal(mock.left, 0x08000000);
+    const writes = mock.log.filter((e) => e[0] === "write");
+    assert.ok(writes.slice(0, -2).every((e) => e[2] === 2048), "ROM gets full 2 KB transfers");
 });
 
 test("standalone HayBox: app written first, then the boot stub", async () => {
