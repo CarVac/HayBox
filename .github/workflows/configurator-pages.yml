@@ -29,12 +29,9 @@ jobs:
       - run: node configurator/test/unit.test.mjs
       - run: node --test configurator/test/dfu.test.mjs
 
-  deploy:
+  build:
     needs: test
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       # Bundle firmware for the updater (configurator/tools/bundle_firmware.py); controllers whose
@@ -53,5 +50,15 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: configurator
+
+  # A separate job, as GitHub recommends: deploying in the job that uploaded can look the artifact
+  # up before it's visible ("No artifacts named github-pages").
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
