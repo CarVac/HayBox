@@ -1,0 +1,30 @@
+{
+  "build": {
+    "core": "stm32",
+    "cpu": "cortex-m4",
+    "f_cpu": "72000000L",
+    "mcu": "stm32f303vet6",
+    "product_line": "STM32F303xE"
+  },
+  "debug": {
+    "jlink_device": "STM32F303VE",
+    "openocd_target": "stm32f3x",
+    "svd_path": "STM32F303xE.svd"
+  },
+  "frameworks": [],
+  "name": "Generic STM32F303VE",
+  "upload": {
+    "maximum_ram_size": 65536,
+    "maximum_size": 524288,
+    "protocol": "dfu",
+    "protocols": [
+      "dfu",
+      "stlink",
+      "jlink",
+      "cmsis-dap",
+      "blackmagic"
+    ]
+  },
+  "url": "https://www.st.com/en/microcontrollers-microprocessors/stm32f303ve.html",
+  "vendor": "ST"
+}
