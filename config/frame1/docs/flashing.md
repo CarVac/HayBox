@@ -97,17 +97,24 @@ There are at least two factory bootloaders. On newer controllers, Up enters the 
 bootloader ("STM32 BOOTLOADER"). On 2024 controllers the factory bootloader serves DFU itself and
 enumerates as **"STM32 DownLoad Firmware Update"** (the product string of ST's DFU example), with
 the same `0483:df11` IDs. Its memory map covers `0x08000000`–`0x0807FFFF` but not in the chip's
-2 KB pages, so tools that trust the map may erase the wrong amount. The web updater erases page
-by page regardless, doesn't read the bootloader area there, and restarts through the factory
-bootloader. The Frame1 updater uses `STM32_Programmer_CLI -c port=USB1 -q -d <file>.hex` against
-either.
+2 KB pages. The old Frame1 updater uses `STM32_Programmer_CLI -c port=USB1 -q -d <file>.hex`
+against either; the official web updater (updater.frame1.gg) sends a set-address command before
+every 1 KB chunk and erases by the map's sectors. An early version of the HayBox web updater
+(one address per write, forced 2 KB erases) failed partway through on a 2024 controller and left
+it needing the BOOT0 short, so the web updater now refuses this bootloader. Its code path for it
+follows the official updater's pattern, and stays disabled until a 2024 owner confirms it.
 
 ## Going back to stock
 
-Only while the factory Frame1 bootloader is intact (controllers switched with the web
-configurator, or flashed with the update command above): hold Up on plug-in and flash
-`Frame1_vX.hex` with the Frame1 updater. Once the boot stub has replaced the factory bootloader
-there's no way back: no copy of the factory bootloader is available.
+The stock firmware is app-only (`0x08020000` onwards) and runs behind either the factory
+bootloader or the boot stub; verified with v2.1b3 and 2.3.1. By default it shows up as a GameCube
+adapter, "WUP-028". The latest version, `Frame1 2.3.1 Final.bin`, is only served by the official
+web updater (updater.frame1.gg); the downloads page still links v2.1b3.
+
+Enter update mode (Up behind the factory bootloader, Start behind the boot stub) and use the
+official web updater, or flash the file to `0x08020000` with the commands above. Behind the boot
+stub, Up no longer enters update mode under stock firmware (stock leaves that to the factory
+bootloader); hold Start instead, which the boot stub handles whatever the app is.
 
 ## Troubleshooting
 
