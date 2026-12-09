@@ -7,6 +7,11 @@ import { el } from "./editor.js";
 import { imagesFromFile, stripDfuSuffix, update } from "./firmware.js";
 import { LAYOUTS } from "./layouts.js";
 
+// Hidden test mode for 2024 Frame1s, opened with ?allow2024=1: lets the update run through their
+// DFU bootloader in flash (refused otherwise) and offers a backup of the whole flash first.
+const TEST_2024 = typeof location !== "undefined" && new URLSearchParams(location.search).get("allow2024") === "1";
+const FLASH_BACKUP = { start: 0x08000000, length: 512 * 1024 };
+
 export async function loadManifest() {
     try {
         const r = await fetch("firmware/manifest.json", { cache: "no-cache" });
@@ -96,8 +101,9 @@ export class Updater {
             el("h3", {}, "Update"),
             el("p", {}, "Click the button and pick ", el("b", {}, "STM32 BOOTLOADER"), " (it may also be called ",
                 el("i", {}, "DFU in FS Mode"), ") from the list.",
-                this.migrate ? [" If it's called ", el("b", {}, "STM32 DownLoad Firmware Update"),
-                    " instead (some controllers from 2024), this page can't switch it yet; leave it on the original firmware for now."] : ""),
+                this.migrate && !TEST_2024 ? [" If it's called ", el("b", {}, "STM32 DownLoad Firmware Update"),
+                    " instead (some controllers from 2024), this page can't switch it yet; leave it on the original firmware for now."] : "",
+                TEST_2024 ? [" In test mode, ", el("b", {}, "STM32 DownLoad Firmware Update"), " (2024 controllers) is allowed too."] : ""),
             el("button", { class: "primary", disabled: !hasWebUsb || this.busy || (!this.file && !this.bundled(this.layoutId)), onclick: () => this.run() },
                 "Select controller and update"),
             hasWebUsb ? null : el("p", { class: "notice error" }, "This browser can't update firmware. Use desktop Chrome or Edge."),
@@ -117,6 +123,7 @@ export class Updater {
 
         this.container.replaceChildren(
             el("button", { class: "small back", onclick: () => this.onBack() }, "← Back"),
+            TEST_2024 ? this.renderTestMode() : "",
             el("div", { class: "card" },
                 el("h2", {}, this.migrate ? "Switch from the original Frame1 firmware" : "Update firmware"),
                 this.migrate ? el("p", {}, "This installs HayBox in place of the original firmware, using the controller's built-in update mode. It takes under a minute.") : null,
@@ -125,6 +132,70 @@ export class Updater {
                 el("ol", { class: "steps big" }, step1, step2),
                 progress),
             after ?? "");
+    }
+
+    renderTestMode() {
+        return el("div", { class: "card" },
+            el("h2", {}, "Test mode for 2024 controllers"),
+            el("p", { class: "notice error" }, "Only use this if you were asked to. Updates through the 2024 Frame1 bootloader (",
+                el("b", {}, "STM32 DownLoad Firmware Update"), ") are allowed here, and haven't been confirmed to work yet. ",
+                "If one fails, the controller needs the BOOT0 recovery."),
+            el("h3", {}, "Backup"),
+            el("p", {}, "Saves a copy of the controller's whole flash (512 KB: bootloader, firmware and settings) to a file, without changing anything. ",
+                "Put the controller in update mode first, then send the file and the Log below."),
+            el("button", { disabled: !("usb" in navigator) || this.busy, onclick: () => this.backup() }, "Select controller and save a backup"),
+            this.backupStatus ? el("p", { class: "hint" }, this.backupStatus) : null);
+    }
+
+    async backup() {
+        let usbDevice;
+        try {
+            usbDevice = await navigator.usb.requestDevice({ filters: [STM32_DFU_FILTER] });
+        } catch {
+            return; // chooser cancelled
+        }
+        const dfu = new DfuseDevice(usbDevice);
+        this.busy = true;
+        this.backupStatus = "Reading…";
+        this.render();
+        let lastRender = 0;
+        try {
+            await dfu.open();
+            this.log(`Backup from ${dfu.productName ? `"${dfu.productName}"` : dfu.label}${dfu.isRom === false ? " (bootloader in flash)" : " (ROM)"}, flash "${dfu.memory.text}", transfer ${dfu.transferSize}`);
+            const progress = (done, total) => {
+                if (performance.now() - lastRender > 200 || done === total) {
+                    lastRender = performance.now();
+                    this.backupStatus = `Reading… ${Math.round((100 * done) / total)}%`;
+                    this.render();
+                }
+            };
+            let start = FLASH_BACKUP.start;
+            let data;
+            try {
+                data = await dfu.read(start, FLASH_BACKUP.length, progress);
+            } catch (e) {
+                // A bootloader in flash may refuse to read itself; take everything after it.
+                const appStart = LAYOUTS[this.layoutId].firmware.appStart;
+                if (dfu.isRom !== false) throw e;
+                this.log(`It wouldn't read its own area (${e.message}); backing up from 0x${appStart.toString(16)} instead`, "warn");
+                start = appStart;
+                data = await dfu.read(start, FLASH_BACKUP.start + FLASH_BACKUP.length - start, progress);
+            }
+            const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
+            const name = `frame1-flash-backup-${dfu.isRom === false ? "dfu" : "rom"}-0x${start.toString(16)}-${stamp}.bin`;
+            const a = el("a", { href: URL.createObjectURL(new Blob([data])), download: name });
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+            this.backupStatus = `Saved ${name}. Nothing on the controller was changed.`;
+            this.log(`Backup saved: ${name} (${data.length} bytes)`, "success");
+        } catch (e) {
+            this.backupStatus = `The backup failed: ${e.message}`;
+            this.log(`Backup failed: ${e.message}`, "error");
+        } finally {
+            this.busy = false;
+            await dfu.close();
+            this.render();
+        }
     }
 
     troubleshooting() {
@@ -228,6 +299,7 @@ export class Updater {
                     }
                 },
                 log: (m) => this.log(m),
+                allowFlashBootloader: TEST_2024,
             });
             this.state = "done";
             this.log("Firmware update finished", "success");
