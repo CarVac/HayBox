@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>HayBox Frame1 Configurator</title>
+    <meta name="description" content="Install, update and configure HayBox firmware on Frame1 controllers (Light and Heavy).">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+    <script src="vendor/protobuf.min.js"></script>
+    <script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header class="topbar">
+    <h1>HayBox <span class="brand-sub">Frame1 Configurator</span></h1>
+    <span id="device" class="device">Not connected</span>
+    <span class="spacer"></span>
+    <div class="actions">
+        <button id="connect" class="primary">Connect</button>
+        <button id="read" title="Read the config from the controller, discarding unsaved changes">Reload</button>
+        <button id="write" class="primary" title="Save the config to the controller">Save to controller</button>
+        <button id="reboot" title="Restart the controller so saved changes take effect">Restart controller</button>
+        <details class="menu">
+            <summary class="button">More</summary>
+            <div class="menu-items">
+                <button id="update">Update firmware</button>
+                <button id="help">Troubleshooting and recovery</button>
+                <button id="export">Export JSON</button>
+                <label class="button">Import JSON <input id="import" type="file" accept=".json,application/json" hidden></label>
+                <button id="bootloader" title="Restart into the firmware-update bootloader">Restart to bootloader</button>
+                <button id="disconnect">Disconnect</button>
+            </div>
+        </details>
+    </div>
+</header>
+
+<p id="unsupported" class="notice error page" hidden>
+    This browser doesn't support Web Serial. Use desktop Chrome or Edge.
+</p>
+
+<section id="welcome" class="welcome page">
+    <h2>What would you like to do?</h2>
+    <p class="hint">For the Frame1 Light and Heavy. Changing settings also works with other controllers running HayBox.</p>
+    <div class="choices">
+        <div class="choice">
+            <h3>Change my settings</h3>
+            <p>Remap buttons, pick the mode it starts in, and more.</p>
+            <ol class="steps">
+                <li>Unplug the controller.</li>
+                <li>Hold <b>C-Down</b> and plug it into a USB port on your computer (directly, not through a GameCube adapter). It shows up as a serial port instead of a gamepad.</li>
+                <li>Click <b>Connect</b> and pick it from the list.</li>
+            </ol>
+            <button id="welcome-connect" class="primary">Connect</button>
+        </div>
+        <div class="choice">
+            <h3>Update the firmware</h3>
+            <p>Install the latest HayBox. Your settings are kept.</p>
+            <p id="welcome-version" class="hint"></p>
+            <button id="welcome-update">Update firmware</button>
+        </div>
+        <div class="choice">
+            <h3>Coming from the original Frame1 firmware?</h3>
+            <p>Switch your Frame1 to HayBox, step by step. You can go back later.</p>
+            <button id="welcome-migrate">Switch to HayBox</button>
+        </div>
+    </div>
+    <p class="hint">Have a saved config file? <b>More → Import JSON</b> opens it without a controller.</p>
+    <p class="hint">Something not working, or want to go back to the original firmware? <a id="welcome-help" href="#">Troubleshooting and recovery</a> (backups, common problems, recovery).</p>
+</section>
+
+<section id="updater" class="updater page" hidden></section>
+
+<div id="workspace" class="workspace page" hidden>
+    <nav id="nav" class="sidebar" aria-label="Sections"></nav>
+    <main id="main" class="content"></main>
+    <div class="sidebar-foot">
+        <label class="field">
+            <span>Controller layout</span>
+            <select id="layout"></select>
+        </label>
+        <span id="dirty" class="dirty" hidden>Unsaved changes</span>
+        <div id="firmware-info" class="firmware-info" hidden></div>
+    </div>
+</div>
+
+<details class="log-panel page">
+    <summary>Log</summary>
+    <div id="log" class="log"></div>
+</details>
+
+<footer class="page">
+    Part of <a href="https://github.com/CarVac/HayBox">HayBox</a>. Config format:
+    <a href="https://github.com/JonnyHaystack/HayBox-proto">HayBox-proto</a>.
+    Runs entirely in your browser; nothing is uploaded.
+</footer>
+</body>
+</html>

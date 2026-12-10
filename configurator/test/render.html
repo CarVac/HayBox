@@ -1,0 +1,81 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Editor render test</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../style.css">
+<script src="../vendor/protobuf.min.js"></script>
+</head>
+<body>
+<pre id="result">RUNNING</pre>
+<div class="workspace page"><nav id="nav" class="sidebar"></nav><main id="main" class="content"></main></div>
+<div id="editor" hidden></div>
+<script type="module">
+// Renders both editors from a fixture config (read from a Frame1), makes edits through the
+// DOM the way a user would, and checks the re-encoded config. Used by the headless-browser check
+// in configurator/README.md.
+import { ConfigEditor } from "../js/editor.js";
+import { configToObject, decodeConfig, encodeConfig, loadSchema } from "../js/schema.js";
+import { VisualEditor } from "../js/ui.js";
+const out = document.getElementById("result");
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const check = (cond, what) => { if (!cond) throw new Error(`check failed: ${what}`); };
+try {
+    const schema = await loadSchema("../proto/");
+    const B = schema.root.lookupEnum("Button").values;
+    const fixture = await (await fetch("fixtures/frame1-default.json")).json();
+    const fresh = () => configToObject(schema, schema.Config.fromObject(fixture));
+
+    // Raw editor: change the first mode's first activation binding (Mod X -> Mod Y) via its <select>.
+    const rawConfig = fresh();
+    new ConfigEditor(document.getElementById("editor"), schema).render(rawConfig);
+    const select = [...document.querySelectorAll("#editor select")].find((s) => s.value === String(B.BTN_LT1));
+    select.value = String(B.BTN_LT2);
+    select.dispatchEvent(new Event("change"));
+    check(decodeConfig(schema, encodeConfig(schema, rawConfig)).game_mode_configs[0].activation_binding[0] === B.BTN_LT2, "raw edit");
+
+    // Visual editor.
+    const config = fresh();
+    let changes = 0;
+    const ui = new VisualEditor({ main: document.getElementById("main"), nav: document.getElementById("nav"), schema, onChange: () => changes++ });
+    ui.setLayout("frame1");
+    ui.load(config);
+    const tabs = document.querySelectorAll(".tab:not(.add)").length;
+    const pads = document.querySelectorAll("#main .diagram .pad").length;
+    check(tabs === config.game_mode_configs.length, "one tab per mode");
+    check(pads === 20, `20 buttons on the Frame1 layout (got ${pads})`);
+
+    // Remap X to Y: click the X pad, then Y in the picker.
+    document.querySelector('#main .pad[data-button="BTN_RF2"]').click();
+    await tick();
+    document.querySelector('dialog [data-button="BTN_RF6"]').click();
+    await tick();
+    const remap = config.game_mode_configs[0].button_remapping;
+    check(remap.length === 1 && remap[0].physical_button === B.BTN_RF2 && remap[0].activates === B.BTN_RF6, "remap added");
+    check(document.querySelector('#main .pad[data-button="BTN_RF2"]').classList.contains("remapped"), "remap shown");
+    check(document.querySelector("#main .notice.warn")?.textContent.includes("X"), "unassigned X warned");
+
+    // Reset it back through the picker's "Reset to default".
+    document.querySelector('#main .pad[data-button="BTN_RF2"]').click();
+    await tick();
+    [...document.querySelectorAll("dialog button")].find((b) => b.textContent === "Reset to default").click();
+    await tick();
+    check(remap.length === 0, "remap reset");
+
+    // Every other view renders.
+    for (const view of ["startup", "keyboard", "custom", "rgb", "all", "modes"]) {
+        ui.show(view);
+        check(document.querySelector("#main").childElementCount > 0, `${view} renders`);
+    }
+    for (let i = 0; i < config.game_mode_configs.length; i++) ui.show("modes", i);
+    ui.show("modes", 0);
+
+    const roundTrip = decodeConfig(schema, encodeConfig(schema, config));
+    out.textContent = `RENDER_OK tabs=${tabs} pads=${pads} changes=${changes} modes=${roundTrip.game_mode_configs.length}`;
+} catch (e) {
+    out.textContent = `RENDER_FAIL ${e.stack || e}`;
+}
+</script>
+</body>
+</html>

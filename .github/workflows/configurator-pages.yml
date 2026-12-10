@@ -1,0 +1,64 @@
+# Publishes configurator/ (the HayBox web configurator) to GitHub Pages.
+# One-time setup: repository Settings -> Pages -> Source: "GitHub Actions".
+name: Configurator (GitHub Pages)
+
+on:
+  push:
+    branches: [master, main, configurator]
+    # Firmware sources too: the page bundles the latest firmware for its updater.
+    paths: [configurator/**, src/**, include/**, HAL/**, config/**, platformio.ini, .github/workflows/configurator-pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: configurator-pages
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node configurator/test/unit.test.mjs
+      - run: node --test configurator/test/dfu.test.mjs
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Bundle firmware for the updater (configurator/tools/bundle_firmware.py); controllers whose
+      # firmware isn't in this branch are skipped.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Build firmware for the updater
+        run: |
+          if [ -f config/frame1/env.ini ]; then
+            pip install --upgrade platformio
+            pio run -e frame1 -e frame1_bootloader
+          fi
+          python configurator/tools/bundle_firmware.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: configurator
+
+  # A separate job, as GitHub recommends: deploying in the job that uploaded can look the artifact
+  # up before it's visible ("No artifacts named github-pages").
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

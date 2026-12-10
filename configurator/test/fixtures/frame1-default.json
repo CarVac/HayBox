@@ -1,0 +1,283 @@
+{
+  "game_mode_configs": [
+    {
+      "mode_id": "MODE_MELEE",
+      "socd_pairs": [
+        {
+          "button_dir1": "BTN_LF3",
+          "button_dir2": "BTN_LF1",
+          "socd_type": "SOCD_2IP_NO_REAC"
+        },
+        {
+          "button_dir1": "BTN_LF2",
+          "button_dir2": "BTN_RF4",
+          "socd_type": "SOCD_2IP_NO_REAC"
+        },
+        {
+          "button_dir1": "BTN_RT3",
+          "button_dir2": "BTN_RT5",
+          "socd_type": "SOCD_2IP_NO_REAC"
+        },
+        {
+          "button_dir1": "BTN_RT2",
+          "button_dir2": "BTN_RT4",
+          "socd_type": "SOCD_2IP_NO_REAC"
+        }
+      ],
+      "activation_binding": [
+        "BTN_LT1",
+        "BTN_MB1",
+        "BTN_LF4"
+      ]
+    },
+    {
+      "mode_id": "MODE_PROJECT_M",
+      "socd_pairs": [
+        {
+          "button_dir1": "BTN_LF3",
+          "button_dir2": "BTN_LF1",
+          "socd_type": "SOCD_2IP_NO_REAC"
+        },
+        {
+          "button_dir1": "BTN_LF2",
+          "button_dir2": "BTN_RF4",
+          "socd_type": "SOCD_2IP_NO_REAC"
+        },
+        {
+          "button_dir1": "BTN_RT3",
+          "button_dir2": "BTN_RT5",
+          "socd_type": "SOCD_2IP_NO_REAC"
+        },
+        {
+          "button_dir1": "BTN_RT2",
+          "button_dir2": "BTN_RT4",
+          "socd_type": "SOCD_2IP_NO_REAC"
+        }
+      ],
+      "activation_binding": [
+        "BTN_LT1",
+        "BTN_MB1",
+        "BTN_LF3"
+      ]
+    },
+    {
+      "mode_id": "MODE_ULTIMATE",
+      "socd_pairs": [
+        {
+          "button_dir1": "BTN_LF3",
+          "button_dir2": "BTN_LF1",
+          "socd_type": "SOCD_2IP"
+        },
+        {
+          "button_dir1": "BTN_LF2",
+          "button_dir2": "BTN_RF4",
+          "socd_type": "SOCD_2IP"
+        },
+        {
+          "button_dir1": "BTN_RT3",
+          "button_dir2": "BTN_RT5",
+          "socd_type": "SOCD_2IP"
+        },
+        {
+          "button_dir1": "BTN_RT2",
+          "button_dir2": "BTN_RT4",
+          "socd_type": "SOCD_2IP"
+        }
+      ],
+      "activation_binding": [
+        "BTN_LT1",
+        "BTN_MB1",
+        "BTN_LF2"
+      ]
+    },
+    {
+      "mode_id": "MODE_FGC",
+      "socd_pairs": [
+        {
+          "button_dir1": "BTN_LF3",
+          "button_dir2": "BTN_LF1",
+          "socd_type": "SOCD_NEUTRAL"
+        },
+        {
+          "button_dir1": "BTN_LF2",
+          "button_dir2": "BTN_LT1",
+          "socd_type": "SOCD_NEUTRAL"
+        }
+      ],
+      "button_remapping": [
+        {
+          "physical_button": "BTN_RT4",
+          "activates": "BTN_LT1"
+        }
+      ],
+      "activation_binding": [
+        "BTN_LT1",
+        "BTN_MB1",
+        "BTN_LF1"
+      ]
+    },
+    {
+      "mode_id": "MODE_RIVALS_OF_AETHER",
+      "socd_pairs": [
+        {
+          "button_dir1": "BTN_LF3",
+          "button_dir2": "BTN_LF1",
+          "socd_type": "SOCD_2IP_NO_REAC"
+        },
+        {
+          "button_dir1": "BTN_LF2",
+          "button_dir2": "BTN_RF4",
+          "socd_type": "SOCD_2IP_NO_REAC"
+        },
+        {
+          "button_dir1": "BTN_RT3",
+          "button_dir2": "BTN_RT5",
+          "socd_type": "SOCD_2IP_NO_REAC"
+        },
+        {
+          "button_dir1": "BTN_RT2",
+          "button_dir2": "BTN_RT4",
+          "socd_type": "SOCD_2IP_NO_REAC"
+        }
+      ],
+      "activation_binding": [
+        "BTN_LT1",
+        "BTN_MB1",
+        "BTN_RF1"
+      ]
+    },
+    {
+      "mode_id": "MODE_KEYBOARD",
+      "socd_pairs": [
+        {
+          "button_dir1": "BTN_LF3",
+          "button_dir2": "BTN_LF1",
+          "socd_type": "SOCD_2IP"
+        },
+        {
+          "button_dir1": "BTN_LT1",
+          "button_dir2": "BTN_RT4",
+          "socd_type": "SOCD_2IP"
+        }
+      ],
+      "activation_binding": [
+        "BTN_LT2",
+        "BTN_MB1",
+        "BTN_LF4"
+      ],
+      "keyboard_mode_config": 1
+    }
+  ],
+  "communication_backend_configs": [
+    {
+      "backend_id": "COMMS_BACKEND_DINPUT",
+      "default_mode_config": 1
+    },
+    {
+      "backend_id": "COMMS_BACKEND_GAMECUBE",
+      "default_mode_config": 1
+    },
+    {
+      "backend_id": "COMMS_BACKEND_CONFIGURATOR",
+      "activation_binding": [
+        "BTN_RT2"
+      ]
+    }
+  ],
+  "keyboard_modes": [
+    {
+      "buttons_to_keycodes": [
+        {
+          "button": "BTN_LF4",
+          "keycode": 4
+        },
+        {
+          "button": "BTN_LF3",
+          "keycode": 5
+        },
+        {
+          "button": "BTN_LF2",
+          "keycode": 6
+        },
+        {
+          "button": "BTN_LF1",
+          "keycode": 7
+        },
+        {
+          "button": "BTN_LT1",
+          "keycode": 8
+        },
+        {
+          "button": "BTN_LT2",
+          "keycode": 9
+        },
+        {
+          "button": "BTN_MB3",
+          "keycode": 10
+        },
+        {
+          "button": "BTN_MB1",
+          "keycode": 11
+        },
+        {
+          "button": "BTN_MB2",
+          "keycode": 12
+        },
+        {
+          "button": "BTN_RF5",
+          "keycode": 13
+        },
+        {
+          "button": "BTN_RF6",
+          "keycode": 14
+        },
+        {
+          "button": "BTN_RF7",
+          "keycode": 15
+        },
+        {
+          "button": "BTN_RF8",
+          "keycode": 16
+        },
+        {
+          "button": "BTN_RF1",
+          "keycode": 17
+        },
+        {
+          "button": "BTN_RF2",
+          "keycode": 18
+        },
+        {
+          "button": "BTN_RF3",
+          "keycode": 19
+        },
+        {
+          "button": "BTN_RF4",
+          "keycode": 20
+        },
+        {
+          "button": "BTN_RT4",
+          "keycode": 21
+        },
+        {
+          "button": "BTN_RT3",
+          "keycode": 22
+        },
+        {
+          "button": "BTN_RT5",
+          "keycode": 23
+        },
+        {
+          "button": "BTN_RT1",
+          "keycode": 24
+        },
+        {
+          "button": "BTN_RT2",
+          "keycode": 25
+        }
+      ]
+    }
+  ],
+  "default_backend_config": 1,
+  "default_usb_backend_config": 1
+}
