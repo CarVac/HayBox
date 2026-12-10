@@ -44,9 +44,9 @@ function showView(view) {
     window.scrollTo(0, 0);
 }
 
-function showUpdater(migrate = false) {
+function showUpdater(mode = "update") {
     showView("updater");
-    updater.show({ migrate });
+    updater.show({ mode });
 }
 
 function leaveUpdater() {
@@ -68,7 +68,7 @@ function updateFirmwareInfo() {
         Object.assign(document.createElement("button"), {
             className: `small${newer ? " primary" : ""}`,
             textContent: newer ? `Update to ${bundled}` : "Update firmware",
-            onclick: () => showUpdater(false),
+            onclick: () => showUpdater("update"),
         }),
     );
 }
@@ -260,9 +260,11 @@ async function main() {
         ? `Bundled: HayBox ${manifest.version}${manifest.commit ? ` (build ${manifest.commit}, ${manifest.built})` : ""}`
         : "No firmware is bundled with this copy of the page; you can pick a file.";
     $("welcome-connect").addEventListener("click", connect);
-    $("welcome-update").addEventListener("click", () => showUpdater(false));
-    $("welcome-migrate").addEventListener("click", () => showUpdater(true));
-    $("update").addEventListener("click", () => showUpdater(false));
+    $("welcome-update").addEventListener("click", () => showUpdater("update"));
+    $("welcome-migrate").addEventListener("click", () => showUpdater("migrate"));
+    $("welcome-help").addEventListener("click", (e) => { e.preventDefault(); showUpdater("help"); });
+    $("help").addEventListener("click", () => showUpdater("help"));
+    $("update").addEventListener("click", () => showUpdater("update"));
     $("connect").addEventListener("click", connect);
     $("disconnect").addEventListener("click", disconnect);
     $("read").addEventListener("click", readConfig);

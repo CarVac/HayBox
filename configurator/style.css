@@ -168,6 +168,22 @@ button.attention { box-shadow: 0 0 0 3px var(--warn-soft), 0 0 0 4px var(--warn)
 .help ul { padding-left: 20px; }
 .help code { font-size: 0.82rem; overflow-wrap: anywhere; }
 .progress-box progress { width: 100%; height: 14px; }
+.check { display: flex; align-items: center; gap: 6px; margin: 4px 0 2px; cursor: pointer; }
+.actions-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.button.disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
+details.problem { border-top: 1px solid var(--border); padding: 8px 0 0; margin: 8px 0 0; }
+details.problem p, details.problem ul { margin: 6px 0 4px; }
+svg.boot0 { display: block; width: 100%; max-width: 420px; margin: 8px 0; font-family: inherit; }
+svg.boot0 .chip { fill: var(--pad); stroke: var(--pad-border); stroke-width: 1.5; }
+svg.boot0 .dot { fill: var(--muted); }
+svg.boot0 .pin { fill: var(--panel); stroke: var(--pad-border); stroke-width: 1.5; }
+svg.boot0 .pin.vdd, svg.boot0 .pin.boot0 { fill: var(--accent); stroke: var(--accent); }
+svg.boot0 .pin.gnd { fill: var(--danger); stroke: var(--danger); }
+svg.boot0 .short { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 5 4; }
+svg.boot0 text { fill: var(--text); font-size: 13px; }
+svg.boot0 text.num { font-size: 12px; font-weight: 600; }
+svg.boot0 text.small { font-size: 12px; fill: var(--muted); }
+svg.boot0 text.warn { fill: var(--danger); font-weight: 600; }
 .notice.success { border-color: var(--success); }
 .notice p { margin: 4px 0; }
 .firmware-info { font-size: 0.85rem; color: var(--muted); }

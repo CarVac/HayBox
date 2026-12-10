@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DfuseDevice, parseMemoryMap } from "../js/dfu.js";
-import { imagesFromFile, parseHex, stripDfuSuffix, update } from "../js/firmware.js";
+import { backup, imagesFromFile, parseHex, restore, stripDfuSuffix, update } from "../js/firmware.js";
 import { LAYOUTS } from "../js/layouts.js";
 
 const target = LAYOUTS.frame1.firmware;
@@ -342,4 +342,73 @@ test("hex files: app accepted, old standalone 0x08000000 builds and bad .bin ref
     const standalone = new TextEncoder().encode(toHex(0x08000000, app));
     assert.throws(() => imagesFromFile("old.hex", standalone.buffer, target), /boot stub/);
     assert.throws(() => imagesFromFile("x.bin", new Uint8Array(64).buffer, target), /doesn't look like/);
+});
+
+// ---- backup and restore ----
+
+async function opened(mock) {
+    const dfu = new DfuseDevice(mock);
+    await dfu.open();
+    return dfu;
+}
+
+function stockFlash(f) {
+    f.set(new Uint8Array(40000).map((_, i) => (i * 13) & 0xff), 0);
+    new DataView(f.buffer).setUint32(0, 0x20010000, true);
+    new DataView(f.buffer).setUint32(4, 0x08000101, true);
+    f.set(fakeApp(43000), 0x20000);
+    f.fill(0x33, CONFIG - FLASH, CONFIG - FLASH + 100);
+}
+
+test("backup reads the whole flash", async () => {
+    const mock = new MockStm32Dfu((f) => { f.set(fakeBoot(), 0); f.set(fakeApp(), 0x20000); withConfig(f); });
+    const b = await backup(await opened(mock), target);
+    assert.equal(b.start, FLASH);
+    assert.deepEqual(b.data, mock.flash);
+});
+
+test("backup behind the 2024 bootloader falls back to everything after it", async () => {
+    const mock = new MockStm32Dfu((f) => f.set(fakeApp(), 0x20000), FACTORY);
+    const b = await backup(await opened(mock), target);
+    assert.equal(b.start, 0x08020000);
+    assert.deepEqual(b.data, mock.flash.subarray(0x20000));
+});
+
+test("restore puts a stock controller back: app and settings first, bootloader area last, all verified", async () => {
+    const original = new MockStm32Dfu(stockFlash);
+    const image = (await backup(await opened(original), target)).data;
+    const mock = new MockStm32Dfu((f) => { f.set(fakeBoot(), 0); f.set(fakeApp(), 0x20000); withConfig(f); });
+    let asked = 0;
+    const r = await restore(await opened(mock), target, image, { confirmBootloader: async () => (asked++, true) });
+    assert.equal(asked, 1);
+    assert.deepEqual(mock.flash, image);
+    assert.ok(r.pages > 0);
+    const firstBoot = mock.log.findIndex((e) => e[0] === "erase" && e[1] < 0x08020000);
+    const lastOther = mock.log.findLastIndex((e) => e[0] === "erase" && e[1] >= 0x08020000);
+    assert.ok(firstBoot > lastOther, "bootloader area rewritten last");
+    assert.equal(mock.left, 0x08000000);
+});
+
+test("restore of an identical backup writes nothing; a cancelled one changes nothing", async () => {
+    const mock = new MockStm32Dfu(stockFlash);
+    const image = Uint8Array.from(mock.flash);
+    assert.equal((await restore(await opened(mock), target, image)).pages, 0);
+    assert.equal(mock.erased.length, 0);
+    const other = new MockStm32Dfu((f) => { f.set(fakeBoot(), 0); f.set(fakeApp(), 0x20000); });
+    const before = Uint8Array.from(other.flash);
+    const r = await restore(await opened(other), target, image, { confirmBootloader: async () => false });
+    assert.equal(r.cancelled, true);
+    assert.equal(other.erased.length, 0);
+    assert.deepEqual(other.flash, before);
+});
+
+test("restore refuses the 2024 bootloader, partial files and images that couldn't start", async () => {
+    const image = Uint8Array.from(new MockStm32Dfu(stockFlash).flash);
+    const factory = new MockStm32Dfu(null, FACTORY);
+    await assert.rejects(restore(await opened(factory), target, image), /STM32 BOOTLOADER/);
+    const rom = new MockStm32Dfu();
+    await assert.rejects(restore(await opened(rom), target, image.subarray(0x20000)), /isn't a full backup/);
+    const noBoot = Uint8Array.from(image).fill(0xff, 0, 0x20000);
+    await assert.rejects(restore(await opened(rom), target, noBoot), /no bootloader/);
+    assert.equal(rom.erased.length + factory.erased.length, 0);
 });

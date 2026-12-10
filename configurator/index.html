@@ -24,6 +24,7 @@
             <summary class="button">More</summary>
             <div class="menu-items">
                 <button id="update">Update firmware</button>
+                <button id="help">Troubleshooting and recovery</button>
                 <button id="export">Export JSON</button>
                 <label class="button">Import JSON <input id="import" type="file" accept=".json,application/json" hidden></label>
                 <button id="bootloader" title="Restart into the firmware-update bootloader">Restart to bootloader</button>
@@ -64,6 +65,7 @@
         </div>
     </div>
     <p class="hint">Have a saved config file? <b>More → Import JSON</b> opens it without a controller.</p>
+    <p class="hint">Something not working, or want to go back to the original firmware? <a id="welcome-help" href="#">Troubleshooting and recovery</a> (backups, common problems, recovery).</p>
 </section>
 
 <section id="updater" class="updater page" hidden></section>

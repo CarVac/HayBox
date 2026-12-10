@@ -39,6 +39,7 @@ export const LAYOUTS = {
             flashStart: 0x08000000,
             bootStart: 0x08000000, bootEnd: 0x08020000,
             appStart: 0x08020000, appEnd: 0x08078000,
+            flashEnd: 0x08080000, // saved config from appEnd to here
             pageSize: 2048,
             updateButton: "Start",
             factoryUpdateButton: "Up",

@@ -2,7 +2,8 @@
 //   [boot stub or factory bootloader][HayBox app][saved config]
 // (see config/frame1/env.ini). Updates rewrite the app only, in an order that leaves the
 // boot stub able to fall back to DFU if anything is interrupted. The boot stub itself is written
-// only when it's missing (an old standalone HayBox image, or blank flash).
+// only when it's missing (an old standalone HayBox image, or blank flash). Also backs up the
+// whole flash to a file and restores such a backup.
 
 import { DfuseError } from "./dfu.js";
 
@@ -154,7 +155,7 @@ export function checkChip(dfu, target) {
 
 // images: { app: Uint8Array, boot?: Uint8Array }. report(stage, done, total) for progress,
 // log(text) for the transcript. Returns what was done.
-export async function update(dfu, target, images, { report = () => {}, log = () => {}, allowFlashBootloader = false } = {}) {
+export async function update(dfu, target, images, { report = () => {}, log = () => {}, onBootArea = () => {}, allowFlashBootloader = false } = {}) {
     checkChip(dfu, target);
     // The DFU bootloader in flash on 2024 Frame1s ("STM32 DownLoad Firmware Update") took an
     // erase and then failed for a tester, leaving no app. Transfers now follow the official
@@ -171,6 +172,7 @@ export async function update(dfu, target, images, { report = () => {}, log = () 
     const boot = await inspectBootArea(dfu, target, (d, t) => report("Checking the controller", d, t));
     log(`Update mode: ${dfu.isRom === false ? "factory bootloader" : "STM32 ROM bootloader"} ("${dfu.productName ?? ""}"), flash "${dfu.memory.text}"`);
     log(`Boot area: ${{ stub: `HayBox boot stub v${boot.version}`, blank: "empty", standalone: "older HayBox (no bootloader)", factory: "Frame1 bootloader" }[boot.kind]}`);
+    onBootArea(boot);
     const bootImage = images.boot;
     const bootInfo = bootImage && readBootInfo(bootImage);
     const writeBoot = bootImage && (boot.kind === "blank" || boot.kind === "standalone" ||
@@ -215,4 +217,88 @@ export async function update(dfu, target, images, { report = () => {}, log = () 
         log(`Couldn't restart it (${e.message}); unplug it and plug it back in.`);
     }
     return { boot, wroteBoot: !!writeBoot };
+}
+
+// ---- backup and restore ------------------------------------------------------------------------
+
+// The whole flash: { start, data }. A bootloader in flash (2024 Frame1s) may refuse to read
+// itself; then everything after it.
+export async function backup(dfu, target, { report = () => {}, log = () => {} } = {}) {
+    const length = target.flashEnd - target.flashStart;
+    try {
+        return { start: target.flashStart, data: await dfu.read(target.flashStart, length, report) };
+    } catch (e) {
+        if (dfu.isRom !== false) throw e;
+        log(`It wouldn't read its own area (${e.message}); backing up from 0x${target.appStart.toString(16)} instead`);
+        return { start: target.appStart, data: await dfu.read(target.appStart, target.flashEnd - target.appStart, report) };
+    }
+}
+
+// Write a whole-flash backup back (only through the ROM bootloader). Pages that already match are
+// skipped; the rest are erased and rewritten, the bootloader area last so it's in a startable state
+// for as short a time as possible, and everything written is read back. confirmBootloader() is
+// asked before anything is written when the bootloader area differs: an interrupted write there
+// needs the BOOT0 recovery.
+export async function restore(dfu, target, image, { report = () => {}, log = () => {}, confirmBootloader = async () => true } = {}) {
+    checkChip(dfu, target);
+    if (dfu.isRom !== true) {
+        throw new DfuseError("Restoring needs the chip's own update mode (STM32 BOOTLOADER): hold " +
+            "Start while plugging in, or use the BOOT0 recovery. Nothing was changed.");
+    }
+    const length = target.flashEnd - target.flashStart;
+    if (image.length !== length) {
+        throw new Error(`That isn't a full backup: it's ${image.length} bytes, a backup is ${length}. Nothing was changed.`);
+    }
+    const boot = image.subarray(target.bootStart - target.flashStart, target.bootEnd - target.flashStart);
+    if (!vectorsLookLike(boot, target.flashStart, target.flashEnd)) {
+        throw new Error("That backup has no bootloader at the start of flash, so the controller couldn't start after restoring it. Nothing was changed.");
+    }
+    log(`Restoring a backup through ${dfu.label}`);
+
+    report("Comparing", 0, 1);
+    const current = await dfu.read(target.flashStart, length, (d, t) => report("Comparing", d, t));
+    const page = target.pageSize;
+    const changed = [];
+    for (let off = 0; off < length; off += page) {
+        const want = image.subarray(off, off + page);
+        if (want.some((b, i) => b !== current[off + i])) changed.push(target.flashStart + off);
+    }
+    if (!changed.length) {
+        log("The controller already matches the backup; nothing to write");
+        return { pages: 0 };
+    }
+    // Everything after the bootloader area first, then the bootloader area.
+    const order = [...changed.filter((a) => a >= target.bootEnd), ...changed.filter((a) => a < target.bootEnd)];
+    const bootPages = order.filter((a) => a < target.bootEnd).length;
+    log(`${order.length} of ${length / page} pages differ${bootPages ? `, ${bootPages} of them in the bootloader area` : ""}`);
+    if (bootPages && !(await confirmBootloader())) {
+        log("Restore cancelled; nothing was changed");
+        return { pages: 0, cancelled: true };
+    }
+    for (let i = 0; i < order.length; i++) {
+        const a = order[i];
+        const bytes = image.subarray(a - target.flashStart, a - target.flashStart + page);
+        report(a < target.bootEnd ? "Restoring the bootloader" : "Restoring", i, order.length);
+        await dfu.erasePage(a);
+        if (bytes.some((b) => b !== 0xff)) await dfu.write(a, bytes);
+    }
+    report("Verifying", 0, 1);
+    for (let i = 0; i < order.length; i++) {
+        const a = order[i];
+        const back = await dfu.read(a, page);
+        const want = image.subarray(a - target.flashStart, a - target.flashStart + page);
+        if (back.some((b, j) => b !== want[j])) {
+            throw new Error(`Verify failed at 0x${a.toString(16)}. Don't unplug; try restoring again.`);
+        }
+        report("Verifying", i + 1, order.length);
+    }
+    log(`Backup restored (${order.length} pages rewritten)`);
+    report("Restarting", 1, 1);
+    try {
+        await dfu.leave(target.bootStart);
+        log("Restarting the controller");
+    } catch (e) {
+        log(`Couldn't restart it (${e.message}); unplug it and plug it back in.`);
+    }
+    return { pages: order.length };
 }
