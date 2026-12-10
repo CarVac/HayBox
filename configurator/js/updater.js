@@ -440,10 +440,19 @@ export class Updater {
             el("h2", {}, "Last resort: the BOOT0 recovery"),
             el("p", {}, "Only if nothing else works: the controller doesn't show up in update mode whatever button you hold. ",
                 "This starts the chip's own update mode, which can't be damaged by a bad update. It means opening the controller."),
+            el("div", { class: "photos" },
+                el("figure", {},
+                    el("img", { src: "img/frame1-board.jpg", width: 720, height: 960, loading: "lazy",
+                        alt: "The Frame1's main board with the case open; the square main chip is near the middle." }),
+                    el("figcaption", {}, "The main chip, with the case open.")),
+                el("figure", {},
+                    el("img", { src: "img/frame1-boot0-pins.jpg", width: 535, height: 713, loading: "lazy",
+                        alt: "Close-up of the main chip. Red marks on its right edge near the top-right corner show pin 100 and pin 94." }),
+                    el("figcaption", {}, "The two pins to connect, marked in red on the right edge."))),
             this.boot0Diagram(),
             el("ol", { class: "substeps" },
-                el("li", {}, "Unplug the controller and open it. Find the main chip (100 pins, square) and the small dot in one corner: that's pin 1."),
-                el("li", {}, "Pins 76 to 100 run along the edge next to the dot, numbered towards it: pin 100 is the corner pin next to the dot, then 99, 98 and so on."),
+                el("li", {}, "Unplug the controller and open it. Find the main chip (square, 100 pins) and the small dot in one corner. On the Frame1 it's at the top right, as in the photo; ignore the bigger round mark in the opposite corner."),
+                el("li", {}, "The pins on the right edge are numbered from the top corner by the dot: pin 100, then 99, 98 and so on down."),
                 el("li", {}, "With tweezers or a wire, connect ", el("b", {}, "pin 94 (BOOT0)"), " to ", el("b", {}, "pin 100 (3.3 V)"),
                     " and plug the controller into USB while holding them connected. Let go once it's plugged in."),
                 el("li", {}, "It shows up as ", el("b", {}, "STM32 BOOTLOADER"), ": restore a backup or ", el("a", { href: "#", onclick: toUpdate("update") }, "update the firmware"), " from this page.")),
@@ -458,14 +467,15 @@ export class Updater {
         ];
     }
 
-    // The corner of an LQFP100 next to pin 1, pins 100..92 along the top edge.
+    // The pin-1 corner of the LQFP100 as it sits on the Frame1 board (dot at the top right), pins
+    // 100..92 down the right edge.
     boot0Diagram() {
         const ns = "http://www.w3.org/2000/svg";
         const svg = document.createElementNS(ns, "svg");
-        svg.setAttribute("viewBox", "0 0 400 160");
+        svg.setAttribute("viewBox", "0 0 340 330");
         svg.setAttribute("class", "boot0");
         svg.setAttribute("role", "img");
-        svg.setAttribute("aria-label", "Chip corner with the pin-1 dot; along the top edge from the corner: pin 100 (3.3 V), 99 (ground, don't touch), 98 to 95, 94 (BOOT0)");
+        svg.setAttribute("aria-label", "The chip's top-right corner with the pin-1 dot; down the right edge from that corner: pin 100 (3.3 V), 99 (ground, don't touch), 98 to 95, 94 (BOOT0)");
         const add = (tag, attrs, text) => {
             const n = document.createElementNS(ns, tag);
             for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
@@ -473,20 +483,21 @@ export class Updater {
             svg.append(n);
             return n;
         };
-        // Pins stick out above the chip's top edge; their numbers are printed just inside it.
-        add("rect", { x: 30, y: 76, width: 300, height: 80, rx: 4, class: "chip" });
+        // Pins stick out of the chip's right edge; their numbers are printed just inside it.
+        add("rect", { x: 10, y: 30, width: 190, height: 296, rx: 4, class: "chip" });
         for (let i = 0; i < 9; i++) {
             const pin = 100 - i;
-            const x = 50 + i * 30;
+            const y = 52 + i * 30;
             const cls = pin === 100 ? "pin vdd" : pin === 94 ? "pin boot0" : pin === 99 ? "pin gnd" : "pin";
-            add("rect", { x: x - 6, y: 50, width: 12, height: 26, class: cls });
-            add("text", { x, y: 94, "text-anchor": "middle", class: "num" }, String(pin));
+            add("rect", { x: 200, y: y - 6, width: 26, height: 12, class: cls });
+            add("text", { x: 190, y: y + 5, "text-anchor": "end", class: "num" }, String(pin));
         }
-        add("circle", { cx: 50, cy: 118, r: 7, class: "dot" });
-        add("text", { x: 64, y: 123, class: "small" }, "pin 1 dot");
-        add("text", { x: 64, y: 145, class: "small warn" }, "99 = ground: never touch");
-        add("path", { d: "M50 50 C 50 4, 230 4, 230 50", class: "short" });
-        add("text", { x: 244, y: 30, class: "small" }, "connect 94 to 100");
+        add("circle", { cx: 138, cy: 48, r: 7, class: "dot" });
+        add("text", { x: 124, y: 53, "text-anchor": "end", class: "small" }, "pin 1 dot");
+        add("text", { x: 22, y: 316, class: "small warn" }, "99 = ground: never touch");
+        add("path", { d: "M226 52 C 272 52, 272 232, 226 232", class: "short" });
+        add("text", { x: 272, y: 138, class: "small" }, "connect");
+        add("text", { x: 272, y: 154, class: "small" }, "94 to 100");
         return svg;
     }
 
