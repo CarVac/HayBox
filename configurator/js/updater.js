@@ -35,6 +35,17 @@ function saveFile(name, data) {
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
+// The browser's device chooser. Chrome only opens it straight after a click, so call this before
+// any other await or dialog. null when the user cancels; anything else is a real error.
+async function chooseController() {
+    try {
+        return await navigator.usb.requestDevice({ filters: [STM32_DFU_FILTER] });
+    } catch (e) {
+        if (e.name === "NotFoundError") return null;
+        throw e;
+    }
+}
+
 function backupName(dfu, start) {
     const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
     const from = start === 0x08000000 ? "" : `-from-0x${start.toString(16)}`;
@@ -299,10 +310,15 @@ export class Updater {
     async run() {
         let usbDevice;
         try {
-            usbDevice = await navigator.usb.requestDevice({ filters: [STM32_DFU_FILTER] });
-        } catch {
-            return; // chooser cancelled
+            usbDevice = await chooseController();
+        } catch (e) {
+            this.state = "error";
+            this.error = `The browser couldn't show the controller list: ${e.message}`;
+            this.log(this.error, "error");
+            this.render();
+            return;
         }
+        if (!usbDevice) return;
         const target = this.target;
         const dfu = new DfuseDevice(usbDevice);
         this.busy = true;
@@ -370,8 +386,11 @@ export class Updater {
                 el("li", {}, "Click a button below and pick ", el("b", {}, "STM32 BOOTLOADER"), ".")),
             el("div", { class: "actions-row" },
                 el("button", { disabled: !hasWebUsb || this.busy, onclick: () => this.saveBackup() }, "Select controller and save a backup"),
-                el("label", { class: "button" + (!hasWebUsb || this.busy ? " disabled" : "") }, "Restore a backup…",
-                    el("input", { type: "file", accept: ".bin", hidden: true, disabled: !hasWebUsb || this.busy, onchange: (e) => this.restoreBackup(e.target.files[0]) }))),
+                el("label", { class: "button" + (!hasWebUsb || this.busy ? " disabled" : "") }, this.restoreFile ? "Choose a different backup…" : "Choose a backup to restore…",
+                    el("input", { type: "file", accept: ".bin", hidden: true, disabled: !hasWebUsb || this.busy, onchange: (e) => this.pickBackup(e.target.files[0]) }))),
+            this.restoreFile ? el("div", { class: "actions-row" },
+                el("span", {}, "Backup: ", el("b", {}, this.restoreFile.name)),
+                el("button", { class: "primary", disabled: !hasWebUsb || this.busy, onclick: () => this.restoreBackup() }, "Select controller and restore")) : null,
             el("p", { class: "hint" }, "Restoring works in the chip's own update mode (", el("b", {}, "STM32 BOOTLOADER"),
                 "), and only rewrites what differs. If the backup has a different bootloader from the one on the controller, the page asks before rewriting it."),
             hasWebUsb ? null : el("p", { class: "notice error" }, "This browser can't talk to the controller in update mode. Use desktop Chrome or Edge."),
@@ -500,13 +519,19 @@ export class Updater {
         };
     }
 
-    async withController(title, work) {
+    // Pick the controller (first, while the click still counts), optionally ask `confirmFirst`,
+    // then run work(dfu, report) with progress on the help screen.
+    async withController(title, work, confirmFirst = () => true) {
         let usbDevice;
         try {
-            usbDevice = await navigator.usb.requestDevice({ filters: [STM32_DFU_FILTER] });
-        } catch {
-            return; // chooser cancelled
+            usbDevice = await chooseController();
+        } catch (e) {
+            this.job = { state: "error", title, error: `the browser couldn't show the controller list (${e.message}).` };
+            this.log(`${title}${e.message}`, "error");
+            this.render();
+            return;
         }
+        if (!usbDevice || !confirmFirst()) return;
         const dfu = new DfuseDevice(usbDevice);
         this.busy = true;
         this.job = { state: "running", stage: "Connecting" };
@@ -538,10 +563,16 @@ export class Updater {
         });
     }
 
-    async restoreBackup(file) {
+    async pickBackup(file) {
         if (!file) return;
-        const image = new Uint8Array(await file.arrayBuffer());
-        if (!confirm(`Restore ${file.name}? This replaces the controller's firmware and settings with the ones in the backup.`)) return;
+        this.restoreFile = { name: file.name, image: new Uint8Array(await file.arrayBuffer()) };
+        this.job = null;
+        this.render();
+    }
+
+    restoreBackup() {
+        const { name, image } = this.restoreFile;
+        const file = { name };
         return this.withController("The restore didn't finish: ", async (dfu, report) => {
             const r = await restore(dfu, this.target, image, {
                 report,
@@ -553,6 +584,6 @@ export class Updater {
             this.log(`Restored ${file.name}`, "success");
             return r.pages ? `Restored ${file.name}. The controller is restarting; if it doesn't come back within a few seconds, unplug it and plug it back in.`
                 : "The controller already matches this backup. Nothing was changed.";
-        });
+        }, () => confirm(`Restore ${name}? This replaces the controller's firmware and settings with the ones in the backup.`));
     }
 }
