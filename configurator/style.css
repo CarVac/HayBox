@@ -177,7 +177,7 @@ details.problem p, details.problem ul { margin: 6px 0 4px; }
 .photos figure { margin: 0; }
 .photos img { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--border); }
 .photos figcaption { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
-svg.boot0 { display: block; width: 100%; max-width: 300px; margin: 8px 0; font-family: inherit; }
+svg.boot0 { display: block; width: 100%; max-width: 420px; margin: 8px 0; font-family: inherit; }
 svg.boot0 .chip { fill: var(--pad); stroke: var(--pad-border); stroke-width: 1.5; }
 svg.boot0 .dot { fill: var(--muted); }
 svg.boot0 .pin { fill: var(--panel); stroke: var(--pad-border); stroke-width: 1.5; }
